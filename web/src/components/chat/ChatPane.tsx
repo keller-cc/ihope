@@ -1211,7 +1211,7 @@ export function ChatPane({
                     queueMicrotask(() => mentions.onCaretEvent({ target: e.target }))
                   }}
                   onClick={(e) => mentions.onCaretEvent({ target: e.target })}
-                  onKeyup={(e) => mentions.onCaretEvent({ target: e.target })}
+                  onKeyup={(_value, { e }) => mentions.onCaretEvent({ target: e.target })}
                 />
               </div>
 

@@ -66,7 +66,9 @@ function throwApiError(res: Response, data: unknown): never {
   err.code = body.error
   if (typeof body.email === 'string') err.email = body.email
   if (typeof body.username === 'string') err.username = body.username
-  if (res.status === 401 || err.code === 'unauthorized') {
+  // Only true session expiry clears login. Other 401s (e.g. wrong password
+  // on change-password → "invalid credentials") must not kick the user out.
+  if (err.code === 'unauthorized') {
     notifyUnauthorized()
   }
   throw err

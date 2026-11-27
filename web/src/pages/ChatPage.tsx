@@ -132,7 +132,13 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
   }, [activeId])
 
   const [messages, setMessages] = useState<Message[]>([])
-  const [draft, setDraft] = useState('')
+  const [draftsById, setDraftsById] = useState<Record<string, string>>({})
+  const draft = (activeId && draftsById[activeId]) || ''
+  const setDraft = useCallback((v: string) => {
+    const id = activeIdRef.current
+    if (!id) return
+    setDraftsById((prev) => (prev[id] === v ? prev : { ...prev, [id]: v }))
+  }, [])
   const [filter, setFilter] = useState('')
   const [addOpen, setAddOpen] = useState(false)
   const [groupOpen, setGroupOpen] = useState(false)
