@@ -1942,8 +1942,8 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
             draft={draft}
             onDraft={setDraft}
             onSend={(opts) => void send(opts)}
-            onSendImage={(file) => void sendImage(file)}
-            onSendFile={(file) => void sendFile(file)}
+            onSendImage={(file) => sendImage(file)}
+            onSendFile={(file) => sendFile(file)}
             onSendVoice={(blob, duration, mime) => void sendVoice(blob, duration, mime)}
             onRecall={(id) => void recall(id)}
             onForward={(ids) => {

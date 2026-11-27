@@ -14,6 +14,7 @@ import {
 import { Button, Dialog, MessagePlugin, Popup, Textarea } from 'tdesign-react'
 import { api, type Conversation, type GroupAnnouncement, type Message, type User } from '@/api'
 import { useGroupMentions } from '@/hooks/useGroupMentions'
+import { usePasteAttach } from '@/hooks/usePasteAttach'
 import type { CallRoom } from '@/lib/call/types'
 import {
   conversationTitle,
@@ -34,6 +35,8 @@ import { chatBgStyle, resolveUserTheme } from '@/lib/chatBg'
 import { Avatar } from '@/components/Avatar'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { ImageViewer } from './ImageViewer'
+import { PasteAttachStrip } from './PasteAttachStrip'
+import { PasteImageGallery } from './PasteImageGallery'
 
 type Props = {
   user: User
@@ -42,8 +45,8 @@ type Props = {
   draft: string
   onDraft: (v: string) => void
   onSend: (opts?: { mentionUserIds?: string[]; mentionAll?: boolean }) => void
-  onSendImage: (file: File) => void
-  onSendFile: (file: File) => void
+  onSendImage: (file: File) => void | Promise<void>
+  onSendFile: (file: File) => void | Promise<void>
   onSendVoice: (blob: Blob, duration: number, mime: string) => void
   onRecall: (messageId: string) => void
   onForward?: (messageIds: string[]) => void
@@ -188,6 +191,8 @@ export function ChatPane({
   const pressTimer = useRef<number | null>(null)
   const ignoreClickUntil = useRef(0)
   const [viewer, setViewer] = useState<{ thumb: string; url: string } | null>(null)
+  const paste = usePasteAttach(conversation?.id)
+  const attachBusy = !!sendingMedia || paste.flushing
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [menu, setMenu] = useState<MsgMenu | null>(null)
   const [forwardDetail, setForwardDetail] = useState<Message | null>(null)
@@ -299,9 +304,15 @@ export function ChatPane({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const doSend = () => {
-    onSend(mentions.sendOpts())
-    mentions.clearPending()
+  const doSend = async () => {
+    if (attachBusy) return
+    const hasText = !!draft.trim()
+    if (!hasText && !paste.hasPending) return
+    if (paste.hasPending) await paste.flush(onSendImage, onSendFile)
+    if (hasText) {
+      onSend(mentions.sendOpts())
+      mentions.clearPending()
+    }
   }
 
   useEffect(() => {
@@ -510,35 +521,6 @@ export function ChatPane({
       }
     },
   })
-
-  const handlePaste = (e: React.ClipboardEvent) => {
-    if (!conversation || sendingMedia) return
-    const dt = e.clipboardData
-    if (!dt) return
-
-    const files: File[] = []
-    if (dt.items?.length) {
-      for (const item of Array.from(dt.items)) {
-        if (item.kind !== 'file') continue
-        const f = item.getAsFile()
-        if (f && f.size > 0) files.push(f)
-      }
-    }
-    if (!files.length && dt.files?.length) {
-      for (const f of Array.from(dt.files)) {
-        if (f.size > 0) files.push(f)
-      }
-    }
-    if (!files.length) return
-
-    e.preventDefault()
-    const isImage = (f: File) =>
-      f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|heic)$/i.test(f.name)
-    const image = files.find(isImage)
-    const file = image || files[0]
-    if (isImage(file)) onSendImage(file)
-    else onSendFile(file)
-  }
 
   const subtitle =
     conversation?.type === 'group'
@@ -1001,7 +983,7 @@ export function ChatPane({
       {!selectMode && !conversation?.removed && (
         <footer
           className="im-composer"
-          onPaste={handlePaste}
+          onPaste={(e) => paste.handlePaste(e, !conversation || attachBusy)}
         >
           <div className="im-composer__tools">
             <Popup
@@ -1091,6 +1073,17 @@ export function ChatPane({
             />
           </div>
 
+          <PasteAttachStrip
+            images={paste.images}
+            file={paste.file}
+            disabled={attachBusy}
+            onReorder={paste.setImages}
+            onRemoveImage={paste.removeImage}
+            onRemoveFile={paste.removeFile}
+            onClear={paste.clearAll}
+            onOpenImage={paste.setGalleryIndex}
+          />
+
           {voiceMode ? (
             <div className="im-composer__voice">
               <button
@@ -1102,7 +1095,7 @@ export function ChatPane({
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                disabled={sendingMedia || !conversation}
+                disabled={attachBusy || !conversation}
                 onPointerDown={onHoldPointerDown}
                 onPointerMove={onHoldPointerMove}
                 onPointerUp={onHoldPointerUp}
@@ -1118,6 +1111,20 @@ export function ChatPane({
                     ? '松开 取消'
                     : `松开发送 ${Math.min(60, Math.ceil(recSec))}″`}
               </button>
+              {paste.hasPending && (
+                <div className="im-composer__bar">
+                  <span className="im-composer__tip">有待发送附件</span>
+                  <Button
+                    className="im-composer__send"
+                    theme="primary"
+                    size="small"
+                    disabled={attachBusy}
+                    onClick={() => void doSend()}
+                  >
+                    发送
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -1205,7 +1212,7 @@ export function ChatPane({
                     }
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()
-                      doSend()
+                      void doSend()
                       return
                     }
                     queueMicrotask(() => mentions.onCaretEvent({ target: e.target }))
@@ -1216,13 +1223,13 @@ export function ChatPane({
               </div>
 
               <div className="im-composer__bar">
-                <span className="im-composer__tip">Enter 发送 · 可粘贴图片/文件</span>
+                <span className="im-composer__tip">Enter 发送 · 粘贴图片可预览后发送</span>
                 <Button
                   className="im-composer__send"
                   theme="primary"
                   size="small"
-                  disabled={!draft.trim()}
-                  onClick={doSend}
+                  disabled={attachBusy || (!draft.trim() && !paste.hasPending)}
+                  onClick={() => void doSend()}
                 >
                   发送(S)
                 </Button>
@@ -1332,6 +1339,14 @@ export function ChatPane({
         thumbUrl={viewer?.thumb || ''}
         originalUrl={viewer?.url || ''}
         onClose={() => setViewer(null)}
+      />
+
+      <PasteImageGallery
+        open={paste.galleryIndex != null && paste.images.length > 0}
+        urls={paste.images.map((x) => x.url)}
+        index={paste.galleryIndex ?? 0}
+        onIndex={paste.setGalleryIndex}
+        onClose={() => paste.setGalleryIndex(null)}
       />
 
       <Dialog
