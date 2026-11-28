@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Checkbox, InputNumber, MessagePlugin, Radio, Switch } from 'tdesign-react'
+import { Checkbox, InputNumber, Radio, Switch } from 'tdesign-react'
 import {
   api,
-  apiErrorMessage,
+  toastApiError,
   type Conversation,
   type EmailNotifyMode,
   type EmailNotifyPrefs,
-  type EmailNotifyScope,
+  type EmailNotifyScope
 } from '@/api'
 import { conversationTitle } from '@/lib/chatFormat'
 
@@ -58,7 +58,7 @@ export function EmailNotifySettings({ compact, conversations: convProp }: Props)
       const next = await api.emailNotifyPatch(body)
       setPrefs(next)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '保存失败'))
+      toastApiError(e, '保存失败')
     } finally {
       setBusy(false)
     }

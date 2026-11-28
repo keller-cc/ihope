@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Drawer, Input, MessagePlugin, Switch } from 'tdesign-react'
-import { api, apiErrorMessage, setToken, type QQStatus, type User } from '@/api'
+import { api, apiErrorMessage, setToken, type QQStatus, type User, toastApiError } from '@/api'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { Avatar } from './Avatar'
 import { EmailNotifySettings } from './EmailNotifySettings'
@@ -111,7 +111,7 @@ export function UserDrawer({
                     onUserChange?.(u)
                     MessagePlugin.success('头像已更新')
                   } catch (err) {
-                    MessagePlugin.error(apiErrorMessage(err, '上传失败'))
+                    toastApiError(err, '上传失败')
                   }
                 }}
               />
@@ -294,7 +294,7 @@ export function UserDrawer({
                       setBindCode(res.code)
                       setBindHint(res.botAddHint)
                     } catch (e) {
-                      MessagePlugin.error(apiErrorMessage(e, '获取失败'))
+                      toastApiError(e, '获取失败')
                     }
                   }}
                 >
@@ -318,7 +318,7 @@ export function UserDrawer({
                         await api.qqPatch(Boolean(v))
                         setQq({ ...qq, doorbellEnabled: Boolean(v) })
                       } catch (e) {
-                        MessagePlugin.error(apiErrorMessage(e, '更新失败'))
+                        toastApiError(e, '更新失败')
                       }
                     }}
                   />
@@ -333,7 +333,7 @@ export function UserDrawer({
                       setQq({ botEnabled: true, bound: false })
                       setBindCode('')
                     } catch (e) {
-                      MessagePlugin.error(apiErrorMessage(e, '解绑失败'))
+                      toastApiError(e, '解绑失败')
                     }
                   }}
                 >
@@ -367,7 +367,7 @@ export function UserDrawer({
             setRenameOpen(false)
             MessagePlugin.success('昵称已更新')
           } catch (e) {
-            MessagePlugin.error(apiErrorMessage(e, '修改失败'))
+            toastApiError(e, '修改失败')
           } finally {
             setRenameBusy(false)
           }
@@ -406,7 +406,7 @@ export function UserDrawer({
             setPasswordOpen(false)
             MessagePlugin.success('密码已更新')
           } catch (e) {
-            MessagePlugin.error(apiErrorMessage(e, '修改密码失败'))
+            toastApiError(e, '修改密码失败')
           } finally {
             setPasswordBusy(false)
           }
@@ -459,7 +459,7 @@ export function UserDrawer({
             MessagePlugin.success('验证邮件已发送，请验证新邮箱后重新登录')
             onLogout()
           } catch (e) {
-            MessagePlugin.error(apiErrorMessage(e, '修改邮箱失败'))
+            toastApiError(e, '修改邮箱失败')
           } finally {
             setEmailBusy(false)
           }

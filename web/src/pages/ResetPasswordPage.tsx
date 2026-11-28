@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Input, MessagePlugin } from 'tdesign-react'
-import { api, apiErrorMessage } from '@/api'
+import { api, toastApiError } from '@/api'
 
 export function ResetPasswordPage() {
   const [params] = useSearchParams()
@@ -30,7 +30,7 @@ export function ResetPasswordPage() {
       setDone(true)
       MessagePlugin.success('密码已更新')
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '重置失败'))
+      toastApiError(e, '重置失败')
     } finally {
       setBusy(false)
     }

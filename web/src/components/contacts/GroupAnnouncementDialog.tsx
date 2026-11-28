@@ -3,9 +3,9 @@ import { ChevronRightIcon, DeleteIcon, Edit1Icon } from 'tdesign-icons-react'
 import { Button, Dialog, MessagePlugin, Textarea } from 'tdesign-react'
 import {
   api,
-  apiErrorMessage,
+  toastApiError,
   type Conversation,
-  type GroupAnnouncement,
+  type GroupAnnouncement
 } from '@/api'
 
 const PAGE_SIZE = 20
@@ -84,7 +84,7 @@ export function GroupAnnouncementDialog({
       return { items, total: pageTotal, pending: res.pending ?? null }
     } catch (e) {
       if (gen === loadGen.current) {
-        MessagePlugin.error(apiErrorMessage(e, '加载公告失败'))
+        toastApiError(e, '加载公告失败')
         applyPage([], false, 0, false)
       }
       return {
@@ -113,7 +113,7 @@ export function GroupAnnouncementDialog({
       applyPage(res.announcements || [], !!res.hasMore, res.total ?? total, true)
     } catch (e) {
       if (gen === loadGen.current) {
-        MessagePlugin.error(apiErrorMessage(e, '加载更多失败'))
+        toastApiError(e, '加载更多失败')
       }
     } finally {
       loadingMoreRef.current = false
@@ -224,7 +224,7 @@ export function GroupAnnouncementDialog({
         setMode('list')
       }
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '发布失败'))
+      toastApiError(e, '发布失败')
     } finally {
       setBusy(false)
     }
@@ -245,7 +245,7 @@ export function GroupAnnouncementDialog({
       })
       setMode('list')
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '删除失败'))
+      toastApiError(e, '删除失败')
     } finally {
       setBusy(false)
     }

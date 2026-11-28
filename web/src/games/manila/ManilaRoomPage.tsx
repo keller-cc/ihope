@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MessagePlugin } from 'tdesign-react'
-import { api, apiErrorMessage, getToken, isUnauthorizedError, type ManilaPlayer, type ManilaRoom } from '@/api'
+import { api, getToken, isUnauthorizedError, type ManilaPlayer, type ManilaRoom, toastApiError } from '@/api'
 import { ManilaBoard } from './ManilaBoard'
 import { COIN, meepleSrc, PAWN_LABEL, SHARE_BACK, shareSrc } from './assets'
 import { WARE_LABEL } from './rulesContent'
@@ -188,7 +188,7 @@ export function ManilaRoomPage() {
             navigate(LOGIN_HREF(code), { replace: true })
             return
           }
-          MessagePlugin.error(apiErrorMessage(e, '无法进入房间'))
+          toastApiError(e, '无法进入房间')
           navigate('/game/manila')
         }
       })

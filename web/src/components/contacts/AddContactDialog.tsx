@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react'
 import { Button, Dialog, Input, MessagePlugin, Tabs } from 'tdesign-react'
-import { api, apiErrorMessage, type PublicGroup, type PublicUser } from '@/api'
+import { api, type PublicGroup, type PublicUser, toastApiError } from '@/api'
 import { Avatar } from '@/components/Avatar'
 import { joinModeLabel, resolveJoinMode } from '@/lib/joinMode'
 
@@ -56,7 +56,7 @@ export function AddContactDialog({
       setUser(await api.searchUser(q.trim()))
     } catch (e) {
       setNotFound(true)
-      MessagePlugin.error(apiErrorMessage(e, '没有找到用户'))
+      toastApiError(e, '没有找到用户')
     } finally {
       setBusy(false)
     }
@@ -74,7 +74,7 @@ export function AddContactDialog({
       setGroup(await api.searchGroup(q.trim()))
     } catch (e) {
       setNotFound(true)
-      MessagePlugin.error(apiErrorMessage(e, '没有找到群'))
+      toastApiError(e, '没有找到群')
     } finally {
       setBusy(false)
     }
@@ -164,7 +164,7 @@ export function AddContactDialog({
                       onClose()
                       onRequestSent()
                     } catch (e) {
-                      MessagePlugin.error(apiErrorMessage(e, '添加失败'))
+                      toastApiError(e, '添加失败')
                     } finally {
                       setBusy(false)
                     }
@@ -220,7 +220,7 @@ export function AddContactDialog({
                       onRequestSent()
                     }
                   } catch (e) {
-                    MessagePlugin.error(apiErrorMessage(e, '加入失败'))
+                    toastApiError(e, '加入失败')
                   } finally {
                     setBusy(false)
                   }
@@ -254,7 +254,7 @@ export function AddContactDialog({
                         onRequestSent()
                       }
                     } catch (e) {
-                      MessagePlugin.error(apiErrorMessage(e, '加入失败'))
+                      toastApiError(e, '加入失败')
                     } finally {
                       setBusy(false)
                     }

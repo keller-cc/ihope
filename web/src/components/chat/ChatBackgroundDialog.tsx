@@ -1,7 +1,7 @@
 ﻿import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { DesktopIcon, MobileIcon } from 'tdesign-icons-react'
 import { Button, Collapse, Dialog, DialogPlugin, MessagePlugin, Slider } from 'tdesign-react'
-import { api, apiErrorMessage, type ChatBg, type ChatBgImage, type ChatTheme, type User } from '@/api'
+import { api, type ChatBg, type ChatBgImage, type ChatTheme, type User, toastApiError } from '@/api'
 import zhongguoseIcon from '@/assets/zhongguose-icon.svg'
 import {
   CHAT_BG_GRADIENTS,
@@ -95,7 +95,7 @@ export function ChatThemeDialog({ visible, value, onClose, onChanged }: Props) {
       onChanged(u)
       setLive({})
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '设置失败'))
+      toastApiError(e, '设置失败')
     } finally {
       setBusy(false)
     }
@@ -122,7 +122,7 @@ export function ChatThemeDialog({ visible, value, onClose, onChanged }: Props) {
           MessagePlugin.success('已删除')
           d.destroy()
         } catch (e) {
-          MessagePlugin.error(apiErrorMessage(e, '删除失败'))
+          toastApiError(e, '删除失败')
         } finally {
           setBusy(false)
         }
@@ -419,7 +419,7 @@ export function ChatThemeDialog({ visible, value, onClose, onChanged }: Props) {
                       await loadBgImages()
                       MessagePlugin.success('已上传')
                     } catch (err) {
-                      MessagePlugin.error(apiErrorMessage(err, '上传失败'))
+                      toastApiError(err, '上传失败')
                     } finally {
                       setBusy(false)
                     }

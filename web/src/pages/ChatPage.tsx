@@ -4,6 +4,8 @@ import { Button, Checkbox, Dialog, Input, MessagePlugin, Switch } from 'tdesign-
 import {
   api,
   apiErrorMessage,
+  isUnauthorizedError,
+  toastApiError,
   setToken,
   type CallKind,
   type Contact,
@@ -193,7 +195,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       const res = await api.listConversations()
       setConversations(res.conversations)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '加载会话失败'))
+      toastApiError(e, '加载会话失败')
     }
   }, [])
 
@@ -211,7 +213,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       setOutgoing(req.outgoing || [])
       setGroupJoins(joins.requests || [])
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '加载联系人失败'))
+      toastApiError(e, '加载联系人失败')
     }
   }, [])
 
@@ -236,7 +238,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       )
     } catch (e) {
       if (activeIdRef.current !== id) return
-      MessagePlugin.error(apiErrorMessage(e, '加载消息失败'))
+      toastApiError(e, '加载消息失败')
     }
   }, [])
 
@@ -583,7 +585,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       })
     } catch (e) {
       if (activeIdRef.current !== cid) return
-      MessagePlugin.error(apiErrorMessage(e, '加载失败'))
+      toastApiError(e, '加载失败')
     } finally {
       setLoadingMore(false)
     }
@@ -719,7 +721,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       requestAnimationFrame(() => setFocusMessageId(messageId))
       window.setTimeout(() => setFocusMessageId((cur) => (cur === messageId ? null : cur)), 2500)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '定位失败'))
+      toastApiError(e, '定位失败')
     }
   }
 
@@ -733,7 +735,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       void loadConversations()
     } catch (e) {
       setDraft(body)
-      MessagePlugin.error(apiErrorMessage(e, '发送失败'))
+      toastApiError(e, '发送失败')
     }
   }
 
@@ -755,7 +757,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       if (!res.messageId) return
       await jumpToMessage(res.messageId, { showReturnToHistory: false })
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '跳转失败'))
+      toastApiError(e, '跳转失败')
     }
   }
 
@@ -789,7 +791,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       void loadConversations()
     } catch (e) {
       setMessages((prev) => prev.filter((x) => x.id !== localId))
-      MessagePlugin.error(apiErrorMessage(e, '发送图片失败'))
+      toastApiError(e, '发送图片失败')
     } finally {
       URL.revokeObjectURL(blobUrl)
       setSendingMedia(false)
@@ -830,7 +832,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       void loadConversations()
     } catch (e) {
       setMessages((prev) => prev.filter((x) => x.id !== localId))
-      MessagePlugin.error(apiErrorMessage(e, '发送文件失败'))
+      toastApiError(e, '发送文件失败')
     } finally {
       setSendingMedia(false)
     }
@@ -848,7 +850,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]))
       void loadConversations()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '发送语音失败'))
+      toastApiError(e, '发送语音失败')
     } finally {
       setSendingMedia(false)
     }
@@ -861,7 +863,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       setMessages((prev) => prev.map((x) => (x.id === m.id ? m : x)))
       void loadConversations()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '撤回失败'))
+      toastApiError(e, '撤回失败')
     }
   }
 
@@ -877,7 +879,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       const c = await api.createDM(username)
       openChat(c.id, c)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '打开会话失败'))
+      toastApiError(e, '打开会话失败')
     }
   }
 
@@ -896,7 +898,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       })
       setMobileDetail(true)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '加载群资料失败'))
+      toastApiError(e, '加载群资料失败')
     }
   }
 
@@ -921,7 +923,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
       })
       setMobileDetail(true)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '加载成员资料失败'))
+      toastApiError(e, '加载成员资料失败')
     }
   }
 
@@ -1161,7 +1163,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                     await api.patchConversationMember(c.id, { pinned: !c.pinned })
                     await loadConversations()
                   } catch (e) {
-                    MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                    toastApiError(e, '操作失败')
                   }
                 }}
                 onToggleMute={async (c) => {
@@ -1169,7 +1171,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                     await api.patchConversationMember(c.id, { muted: !c.muted })
                     await loadConversations()
                   } catch (e) {
-                    MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                    toastApiError(e, '操作失败')
                   }
                 }}
                 onMarkRead={async (c) => {
@@ -1194,7 +1196,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                       ),
                     )
                   } catch (e) {
-                    MessagePlugin.error(apiErrorMessage(e, '标记已读失败'))
+                    toastApiError(e, '标记已读失败')
                   }
                 }}
                 onHide={async (c) => {
@@ -1207,7 +1209,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                     }
                     await loadConversations()
                   } catch (e) {
-                    MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                    toastApiError(e, '操作失败')
                   }
                 }}
               />
@@ -1310,7 +1312,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                         onUserChange?.(u)
                         MessagePlugin.success('头像已更新')
                       } catch (e) {
-                        MessagePlugin.error(apiErrorMessage(e, '上传失败'))
+                        toastApiError(e, '上传失败')
                       }
                     }
                     input.click()
@@ -1354,7 +1356,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                         onUserChange?.(u)
                         MessagePlugin.success('头像已更新')
                       } catch (e) {
-                        MessagePlugin.error(apiErrorMessage(e, '上传失败'))
+                        toastApiError(e, '上传失败')
                       }
                     }
                     input.click()
@@ -1395,7 +1397,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                     void api
                       .listUpdateNotices()
                       .then((r) => setUpdateNotices(r.notices || []))
-                      .catch((e) => MessagePlugin.error(apiErrorMessage(e, '加载失败')))
+                      .catch((e) => toastApiError(e, '加载失败'))
                       .finally(() => setUpdateNoticesBusy(false))
                   }}
                 >
@@ -1426,7 +1428,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                           setBindCode(res.code)
                           setBindHint(res.botAddHint)
                         } catch (e) {
-                          MessagePlugin.error(apiErrorMessage(e, '获取失败'))
+                          toastApiError(e, '获取失败')
                         }
                       }}
                     >
@@ -1450,7 +1452,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                             await api.qqPatch(Boolean(v))
                             setQq({ ...qq, doorbellEnabled: Boolean(v) })
                           } catch (e) {
-                            MessagePlugin.error(apiErrorMessage(e, '更新失败'))
+                            toastApiError(e, '更新失败')
                           }
                         }}
                       />
@@ -1464,7 +1466,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                           setQq({ botEnabled: true, bound: false })
                           setBindCode('')
                         } catch (e) {
-                          MessagePlugin.error(apiErrorMessage(e, '解绑失败'))
+                          toastApiError(e, '解绑失败')
                         }
                       }}
                     >
@@ -1502,7 +1504,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 await loadContacts()
                 await loadConversations()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '修改失败'))
+                toastApiError(e, '修改失败')
                 throw e
               }
             }}
@@ -1533,7 +1535,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 await loadContacts()
                 await loadConversations()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '刷新成员失败'))
+                toastApiError(e, '刷新成员失败')
               }
             }}
             onSelectMember={(m) => {
@@ -1556,7 +1558,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 })
                 await loadConversations()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                toastApiError(e, '操作失败')
               }
             }}
             onToggleMute={async () => {
@@ -1570,7 +1572,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 })
                 await loadConversations()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                toastApiError(e, '操作失败')
               }
             }}
             onFindHistory={() => {
@@ -1596,7 +1598,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 setRight({ kind: 'chat' })
                 setMobileDetail(true)
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '退出失败'))
+                toastApiError(e, '退出失败')
               }
             }}
             onDissolved={async () => {
@@ -1670,7 +1672,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 await loadContacts()
                 await loadConversations()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '刷新成员失败'))
+                toastApiError(e, '刷新成员失败')
               }
             }}
           />
@@ -1705,7 +1707,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 await loadContacts()
                 await loadConversations()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '保存失败'))
+                toastApiError(e, '保存失败')
               }
             }}
             onDeleteFriend={async () => {
@@ -1729,7 +1731,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                   setMobileDetail(false)
                 }
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '删除失败'))
+                toastApiError(e, '删除失败')
                 throw e
               }
             }}
@@ -1746,7 +1748,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                       await api.patchConversationMember(conv.id, { pinned: !conv.pinned })
                       await loadConversations()
                     } catch (e) {
-                      MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                      toastApiError(e, '操作失败')
                     }
                   }
                 : undefined
@@ -1764,7 +1766,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                       await api.patchConversationMember(conv.id, { muted: !conv.muted })
                       await loadConversations()
                     } catch (e) {
-                      MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                      toastApiError(e, '操作失败')
                     }
                   }
                 : undefined
@@ -1826,7 +1828,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 const name = friend.username || req?.fromUser?.username
                 if (name) await startDM(name)
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                toastApiError(e, '操作失败')
               } finally {
                 setReqBusyId(null)
               }
@@ -1838,7 +1840,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 MessagePlugin.success('已拒绝')
                 await loadContacts()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                toastApiError(e, '操作失败')
               } finally {
                 setReqBusyId(null)
               }
@@ -1850,7 +1852,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 MessagePlugin.success('已撤回申请')
                 await loadContacts()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                toastApiError(e, '操作失败')
               } finally {
                 setReqBusyId(null)
               }
@@ -1884,7 +1886,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 await loadContacts()
                 await loadConversations()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                toastApiError(e, '操作失败')
               } finally {
                 setReqBusyId(null)
               }
@@ -1896,7 +1898,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                 MessagePlugin.success('已拒绝')
                 await loadContacts()
               } catch (e) {
-                MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                toastApiError(e, '操作失败')
               } finally {
                 setReqBusyId(null)
               }
@@ -2026,7 +2028,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                         return
                       }
                       void callController.joinCall(ongoing.id, { cameraOff: true }).catch((e) => {
-                        MessagePlugin.error(apiErrorMessage(e, '无法加入语音通话'))
+                        toastApiError(e, '无法加入语音通话')
                       })
                       return
                     }
@@ -2047,7 +2049,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
                         return
                       }
                       void callController.joinCall(ongoing.id, { cameraOff: true }).catch((e) => {
-                        MessagePlugin.error(apiErrorMessage(e, '无法加入视频通话'))
+                        toastApiError(e, '无法加入视频通话')
                       })
                       return
                     }
@@ -2074,7 +2076,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
               const id = callUi.conversationCall?.id
               if (!id) return
               void callController.joinCall(id, { cameraOff: true }).catch((e) => {
-                MessagePlugin.error(apiErrorMessage(e, '无法加入通话'))
+                toastApiError(e, '无法加入通话')
               })
             }}
             onLeaveOngoingCall={() => {
@@ -2199,11 +2201,10 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
               setCallSetup(null)
             })
             .catch((e) => {
-              const msg = apiErrorMessage(
-                e,
-                result.kind === 'video' ? '无法发起视频通话' : '无法发起语音通话',
-              )
-              MessagePlugin.error(msg)
+              const fallback =
+                result.kind === 'video' ? '无法发起视频通话' : '无法发起语音通话'
+              const msg = apiErrorMessage(e, fallback)
+              if (!isUnauthorizedError(e)) MessagePlugin.error(msg)
               if (
                 String((e as { message?: string })?.message || '').includes(
                   'conversation already has an active call',
@@ -2242,7 +2243,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
             setRenameUserOpen(false)
             MessagePlugin.success('昵称已更新')
           } catch (e) {
-            MessagePlugin.error(apiErrorMessage(e, '修改失败'))
+            toastApiError(e, '修改失败')
           }
         }}
         confirmBtn="保存"
@@ -2298,7 +2299,7 @@ export function ChatPage({ user, onUserChange, onLogout }: Props) {
             await loadContacts()
             openChat(c.id, c)
           } catch (e) {
-            MessagePlugin.error(apiErrorMessage(e, '创建失败'))
+            toastApiError(e, '创建失败')
           }
         }}
         confirmBtn="创建"

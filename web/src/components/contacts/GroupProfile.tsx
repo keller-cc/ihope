@@ -3,10 +3,10 @@ import { ChevronRightIcon } from 'tdesign-icons-react'
 import { Button, Dialog, Input, MessagePlugin, Radio, Switch } from 'tdesign-react'
 import {
   api,
-  apiErrorMessage,
+  toastApiError,
   type Contact,
   type Conversation,
-  type GroupJoinRequest,
+  type GroupJoinRequest
 } from '@/api'
 import { Avatar } from '@/components/Avatar'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -104,7 +104,7 @@ export function GroupProfile({
       setTitleTarget(null)
       onMembersChanged()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '设置失败'))
+      toastApiError(e, '设置失败')
     } finally {
       setMemberBusyId(null)
     }
@@ -123,7 +123,7 @@ export function GroupProfile({
           MessagePlugin.success(makeAdmin ? '已设为管理员' : '已取消管理员')
           onMembersChanged()
         } catch (e) {
-          MessagePlugin.error(apiErrorMessage(e, '设置失败'))
+          toastApiError(e, '设置失败')
         } finally {
           setMemberBusyId(null)
         }
@@ -144,7 +144,7 @@ export function GroupProfile({
           MessagePlugin.success('已移除')
           onMembersChanged()
         } catch (e) {
-          MessagePlugin.error(apiErrorMessage(e, '移除失败'))
+          toastApiError(e, '移除失败')
         } finally {
           setMemberBusyId(null)
         }
@@ -195,7 +195,7 @@ export function GroupProfile({
       if (res.added > 0) onMembersChanged()
       else if (canManage) void loadJoinRequests()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '邀请失败'))
+      toastApiError(e, '邀请失败')
     } finally {
       setBusy(false)
     }
@@ -214,7 +214,7 @@ export function GroupProfile({
       setJoinModeOpen(false)
       MessagePlugin.success('加群方式已更新')
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '设置失败'))
+      toastApiError(e, '设置失败')
     } finally {
       setBusy(false)
     }
@@ -244,7 +244,7 @@ export function GroupProfile({
           MessagePlugin.success('群已解散')
           onDissolved()
         } catch (e) {
-          MessagePlugin.error(apiErrorMessage(e, '解散失败'))
+          toastApiError(e, '解散失败')
         }
       },
     })
@@ -267,7 +267,7 @@ export function GroupProfile({
       setJoinReqs((list) => list.filter((r) => r.id !== req.id))
       onMembersChanged()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+      toastApiError(e, '操作失败')
     } finally {
       setReqBusyId(null)
     }
@@ -280,7 +280,7 @@ export function GroupProfile({
       MessagePlugin.success('已拒绝')
       setJoinReqs((list) => list.filter((r) => r.id !== req.id))
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+      toastApiError(e, '操作失败')
     } finally {
       setReqBusyId(null)
     }
@@ -378,7 +378,7 @@ export function GroupProfile({
                 onAvatarUpdated(g)
                 MessagePlugin.success('群头像已更新')
               } catch (err) {
-                MessagePlugin.error(apiErrorMessage(err, '上传失败'))
+                toastApiError(err, '上传失败')
               }
             }}
           />

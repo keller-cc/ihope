@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { Button, Input, MessagePlugin } from 'tdesign-react'
 import { Link } from 'react-router-dom'
-import { api, apiErrorMessage, setToken, type User } from '@/api'
+import { api, setToken, type User, toastApiError } from '@/api'
 import { TurnstileBox, loadTurnstileConfig } from '@/components/TurnstileBox'
 
 type Props = {
@@ -104,10 +104,10 @@ export function AuthPage({ onAuthed }: Props) {
         try {
           await sendOrUpdateMail(addr)
         } catch (err2) {
-          MessagePlugin.error(apiErrorMessage(err2, '验证邮件发送失败'))
+          toastApiError(err2, '验证邮件发送失败')
         }
       } else {
-        MessagePlugin.error(apiErrorMessage(e, '登录失败'))
+        toastApiError(e, '登录失败')
       }
     } finally {
       setBusy(false)
@@ -169,10 +169,10 @@ export function AuthPage({ onAuthed }: Props) {
         try {
           await sendOrUpdateMail(emailVal)
         } catch (err2) {
-          MessagePlugin.error(apiErrorMessage(err2, '发送失败'))
+          toastApiError(err2, '发送失败')
         }
       } else {
-        MessagePlugin.error(apiErrorMessage(e, '注册失败'))
+        toastApiError(e, '注册失败')
       }
     } finally {
       setBusy(false)
@@ -190,7 +190,7 @@ export function AuthPage({ onAuthed }: Props) {
     try {
       await sendOrUpdateMail(addr)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '发送失败'))
+      toastApiError(e, '发送失败')
     } finally {
       setBusy(false)
     }
@@ -204,7 +204,7 @@ export function AuthPage({ onAuthed }: Props) {
       MessagePlugin.success('邮箱已验证，请登录')
       goLogin()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '验证失败'))
+      toastApiError(e, '验证失败')
     } finally {
       setBusy(false)
     }
@@ -222,7 +222,7 @@ export function AuthPage({ onAuthed }: Props) {
       setDevResetToken(res.devResetToken || '')
       MessagePlugin.success('若该邮箱已注册，重置链接已发送')
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '发送失败'))
+      toastApiError(e, '发送失败')
     } finally {
       setBusy(false)
     }

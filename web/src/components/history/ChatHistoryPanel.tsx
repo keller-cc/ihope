@@ -1,12 +1,12 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Button, Checkbox, Input, Loading, MessagePlugin } from 'tdesign-react'
+import { Button, Checkbox, Input, Loading } from 'tdesign-react'
 import {
   api,
-  apiErrorMessage,
+  toastApiError,
   type Contact,
   type Conversation,
   type Message,
-  type MessageDay,
+  type MessageDay
 } from '@/api'
 import {
   formatFileSize,
@@ -321,7 +321,7 @@ function SearchResults({
         setList((prev) => (append ? [...prev, ...res.messages] : res.messages))
         setHasMore(res.hasMore)
       } catch (e) {
-        MessagePlugin.error(apiErrorMessage(e, '搜索失败'))
+        toastApiError(e, '搜索失败')
       } finally {
         setBusy(false)
       }
@@ -438,7 +438,7 @@ function MediaGrid({
         setList((prev) => (append ? [...prev, ...res.messages] : res.messages))
         setHasMore(res.hasMore)
       } catch (e) {
-        MessagePlugin.error(apiErrorMessage(e, '加载失败'))
+        toastApiError(e, '加载失败')
       } finally {
         setBusy(false)
       }
@@ -516,7 +516,7 @@ function FileList({
         setList((prev) => (append ? [...prev, ...res.messages] : res.messages))
         setHasMore(res.hasMore)
       } catch (e) {
-        MessagePlugin.error(apiErrorMessage(e, '加载失败'))
+        toastApiError(e, '加载失败')
       } finally {
         setBusy(false)
       }
@@ -600,7 +600,7 @@ function DatePicker({
     void api
       .listMessageDays(conversationId)
       .then((r) => setDays(r.days))
-      .catch((e) => MessagePlugin.error(apiErrorMessage(e, '加载失败')))
+      .catch((e) => toastApiError(e, '加载失败'))
       .finally(() => setBusy(false))
   }, [conversationId])
 
@@ -868,7 +868,7 @@ function FilteredMessages({
         setList((prev) => (append ? [...prev, ...res.messages] : res.messages))
         setHasMore(res.hasMore)
       } catch (e) {
-        MessagePlugin.error(apiErrorMessage(e, '加载失败'))
+        toastApiError(e, '加载失败')
       } finally {
         setBusy(false)
       }

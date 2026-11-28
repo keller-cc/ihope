@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MessagePlugin } from 'tdesign-react'
-import { api, apiErrorMessage, type UpdateNotice } from '@/api'
+import { api, type UpdateNotice, toastApiError } from '@/api'
 import { UpdateNoticeDialog } from './UpdateNoticeUI'
 
 /** Shows the latest unread admin notice once after login (QQ/WeChat style). */
@@ -30,7 +29,7 @@ export function UpdateNoticeGate() {
       await api.ackUpdateNotice(notice.id)
       setNotice(null)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '关闭失败'))
+      toastApiError(e, '关闭失败')
     } finally {
       setBusy(false)
     }

@@ -1,6 +1,6 @@
 ﻿import { useMemo, useState } from 'react'
 import { Button, Checkbox, Dialog, MessagePlugin, Radio } from 'tdesign-react'
-import { api, apiErrorMessage, type Conversation } from '@/api'
+import { api, type Conversation, toastApiError } from '@/api'
 import { conversationTitle } from '@/lib/chatFormat'
 import { Avatar } from '@/components/Avatar'
 
@@ -56,7 +56,7 @@ export function ForwardDialog({
       onClose()
       setSelected([])
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '转发失败'))
+      toastApiError(e, '转发失败')
     } finally {
       setBusy(false)
     }

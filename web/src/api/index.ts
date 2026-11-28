@@ -2,3 +2,4 @@
 export * from './types'
 export * from './client'
 export * from './admin'
+export { toastApiError } from '@/lib/apiToast'

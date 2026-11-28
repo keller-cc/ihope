@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronRightIcon } from 'tdesign-icons-react'
 import { Button, Dialog, Input, MessagePlugin } from 'tdesign-react'
-import { api, apiErrorMessage, type Contact, type Conversation } from '@/api'
+import { api, type Contact, type Conversation, toastApiError } from '@/api'
 import { Avatar } from '@/components/Avatar'
 
 type Props = {
@@ -66,7 +66,7 @@ export function MemberProfile({
       setAddMsg('')
       onFriendAdded?.()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '添加失败'))
+      toastApiError(e, '添加失败')
     } finally {
       setBusy(false)
     }
@@ -80,7 +80,7 @@ export function MemberProfile({
       setTitleEdit(false)
       onMembersChanged?.()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '设置失败'))
+      toastApiError(e, '设置失败')
     } finally {
       setBusy(false)
     }
@@ -99,7 +99,7 @@ export function MemberProfile({
           MessagePlugin.success(makeAdmin ? '已设为管理员' : '已取消管理员')
           onMembersChanged?.()
         } catch (e) {
-          MessagePlugin.error(apiErrorMessage(e, '设置失败'))
+          toastApiError(e, '设置失败')
         }
       },
     })
@@ -117,7 +117,7 @@ export function MemberProfile({
           onMembersChanged?.()
           onBack()
         } catch (e) {
-          MessagePlugin.error(apiErrorMessage(e, '移除失败'))
+          toastApiError(e, '移除失败')
         }
       },
     })

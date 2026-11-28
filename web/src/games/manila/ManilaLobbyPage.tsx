@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { MessagePlugin } from 'tdesign-react'
 import {
   api,
-  apiErrorMessage,
+  toastApiError,
   AUTH_UNAUTHORIZED_EVENT,
   getToken,
   isUnauthorizedError,
@@ -58,7 +57,7 @@ export function ManilaLobbyPage() {
         setHistory([])
         return
       }
-      MessagePlugin.error(apiErrorMessage(e, '无法加载大厅数据'))
+      toastApiError(e, '无法加载大厅数据')
     }
   }
 
@@ -94,7 +93,7 @@ export function ManilaLobbyPage() {
         navigate(LOGIN_HREF)
         return
       }
-      MessagePlugin.error(apiErrorMessage(e, '创建失败'))
+      toastApiError(e, '创建失败')
     } finally {
       setBusy(false)
     }
@@ -118,9 +117,7 @@ export function ManilaLobbyPage() {
         navigate(LOGIN_HREF)
         return
       }
-      MessagePlugin.error(
-        apiErrorMessage(e, '加入失败（进行中的对局仅原成员可重连）'),
-      )
+      toastApiError(e, '加入失败（进行中的对局仅原成员可重连）')
     } finally {
       setBusy(false)
     }

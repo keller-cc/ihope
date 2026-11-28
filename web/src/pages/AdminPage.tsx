@@ -13,7 +13,7 @@ import {
 } from 'tdesign-react'
 import {
   adminApi,
-  apiErrorMessage,
+  toastApiError,
   getAdminToken,
   setAdminToken,
   type AdminConversation,
@@ -25,7 +25,7 @@ import {
   type AdminManilaRoom,
   type AdminQQBinding,
   type AdminUpdateNotice,
-  type AdminUser,
+  type AdminUser
 } from '@/api'
 import { TurnstileBox, loadTurnstileConfig } from '@/components/TurnstileBox'
 import { JOIN_MODE_OPTIONS } from '@/lib/joinMode'
@@ -146,7 +146,7 @@ export function AdminPage() {
       setAuthed(true)
     } catch (e) {
       setAuthed(false)
-      MessagePlugin.error(apiErrorMessage(e, '鉴权失败或加载失败'))
+      toastApiError(e, '鉴权失败或加载失败')
     } finally {
       setLoading(false)
     }
@@ -179,7 +179,7 @@ export function AdminPage() {
       setAuthed(false)
       setTurnstileToken('')
       setTurnstileReset((n) => n + 1)
-      MessagePlugin.error(apiErrorMessage(e, '鉴权失败'))
+      toastApiError(e, '鉴权失败')
     } finally {
       setLoading(false)
     }
@@ -208,7 +208,7 @@ export function AdminPage() {
           d.destroy()
           await load()
         } catch (e) {
-          MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+          toastApiError(e, '操作失败')
         }
       },
     })
@@ -224,7 +224,7 @@ export function AdminPage() {
         hint: res.botAddHint || qqHint,
       })
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '生成绑定码失败'))
+      toastApiError(e, '生成绑定码失败')
     }
   }
 
@@ -248,7 +248,7 @@ export function AdminPage() {
       MessagePlugin.success('已更新团契')
       await load()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '更新团契失败'))
+      toastApiError(e, '更新团契失败')
     }
   }
 
@@ -258,7 +258,7 @@ export function AdminPage() {
       MessagePlugin.success(user.emailVerified ? '已取消验证' : '已标记邮箱已验证')
       await load()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+      toastApiError(e, '操作失败')
     }
   }
 
@@ -274,7 +274,7 @@ export function AdminPage() {
       MessagePlugin.success('密码已更新')
       setPasswordDialog(null)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '设置密码失败'))
+      toastApiError(e, '设置密码失败')
     }
   }
 
@@ -295,7 +295,7 @@ export function AdminPage() {
       setDinoScoreEdit(null)
       await load()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '改分失败'))
+      toastApiError(e, '改分失败')
     }
   }
 
@@ -304,7 +304,7 @@ export function AdminPage() {
       const detail = await adminApi.getGroup(id)
       setGroupDetail(detail)
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '加载群详情失败'))
+      toastApiError(e, '加载群详情失败')
     }
   }
 
@@ -339,7 +339,7 @@ export function AdminPage() {
       MessagePlugin.success('已创建自治域')
       await load()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '创建失败'))
+      toastApiError(e, '创建失败')
     }
   }
 
@@ -361,7 +361,7 @@ export function AdminPage() {
       MessagePlugin.success('已创建团契')
       await load()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '创建失败'))
+      toastApiError(e, '创建失败')
     }
   }
 
@@ -383,7 +383,7 @@ export function AdminPage() {
       MessagePlugin.success('已保存')
       await load()
     } catch (e) {
-      MessagePlugin.error(apiErrorMessage(e, '保存失败'))
+      toastApiError(e, '保存失败')
     }
   }
 
@@ -654,7 +654,7 @@ export function AdminPage() {
                           MessagePlugin.success('已重命名')
                           await load()
                         } catch (e) {
-                          MessagePlugin.error(apiErrorMessage(e, '重命名失败'))
+                          toastApiError(e, '重命名失败')
                         }
                       })()
                     }}
@@ -1336,7 +1336,7 @@ export function AdminPage() {
                           MessagePlugin.success(row.published ? '已撤回' : '已发布')
                           void load()
                         } catch (e) {
-                          MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                          toastApiError(e, '操作失败')
                         }
                       })()
                     }
@@ -1490,7 +1490,7 @@ export function AdminPage() {
                       MessagePlugin.success('已更新')
                       await load()
                     } catch (e) {
-                      MessagePlugin.error(apiErrorMessage(e, '设置失败'))
+                      toastApiError(e, '设置失败')
                     }
                   }}
                 />
@@ -1520,7 +1520,7 @@ export function AdminPage() {
                             await openGroupDetail(groupDetail.conversation.id)
                             await load()
                           } catch (e) {
-                            MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                            toastApiError(e, '操作失败')
                           }
                         }}
                       >
@@ -1537,7 +1537,7 @@ export function AdminPage() {
                             await openGroupDetail(groupDetail.conversation.id)
                             await load()
                           } catch (e) {
-                            MessagePlugin.error(apiErrorMessage(e, '操作失败'))
+                            toastApiError(e, '操作失败')
                           }
                         }}
                       >
@@ -1823,7 +1823,7 @@ export function AdminPage() {
               setNoticeEdit(null)
               void load()
             } catch (e) {
-              MessagePlugin.error(apiErrorMessage(e, '保存失败'))
+              toastApiError(e, '保存失败')
             } finally {
               setNoticeBusy(false)
             }
