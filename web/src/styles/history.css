@@ -329,6 +329,14 @@
   flex-direction: column;
 }
 
+.im-history-row__file-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+
 .im-history-row {
   display: flex;
   align-items: flex-start;

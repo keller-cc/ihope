@@ -16,6 +16,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import type { PendingPasteImage } from '@/hooks/usePasteAttach'
 import { formatFileSize } from '@/lib/chatFormat'
+import { FileTypeIcon } from './FileTypeIcon'
 
 export type { PendingPasteImage }
 
@@ -132,6 +133,9 @@ export function PasteAttachStrip({
         )}
         {file && (
           <div className="im-paste-strip__file">
+            <span className="im-paste-strip__file-icon" aria-hidden>
+              <FileTypeIcon name={file.name} mime={file.type} size={28} />
+            </span>
             <div className="im-paste-strip__file-meta">
               <span className="im-paste-strip__file-name" title={file.name}>
                 {file.name}

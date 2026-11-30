@@ -1,4 +1,5 @@
 ﻿export { ChatPane } from './ChatPane'
 export { ChatThemeDialog } from './ChatBackgroundDialog'
+export { FileTypeIcon } from './FileTypeIcon'
 export { ImageViewer } from './ImageViewer'
 export { ForwardDialog } from './ForwardDialog'

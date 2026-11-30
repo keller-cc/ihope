@@ -540,8 +540,17 @@
 }
 
 .im-msg__file-icon {
-  font-size: 1.4rem;
+  flex: none;
+  display: grid;
+  place-items: center;
   line-height: 1;
+  width: 36px;
+  height: 36px;
+}
+
+.im-msg__file-type-icon {
+  display: block;
+  color: var(--im-color-primary, #12b7f5);
 }
 
 .im-composer__tools {
@@ -907,45 +916,47 @@
 .im-img-viewer__stage {
   flex: 1;
   min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+  position: relative;
+  cursor: default;
+  scrollbar-width: none;
+  box-sizing: border-box;
+}
+
+@media (min-width: 861px) {
+  .im-img-viewer__stage {
+    padding: 24px 48px 8px;
+  }
+}
+
+.im-img-viewer__stage::-webkit-scrollbar {
+  display: none;
+}
+
+/* Spacer ≥ viewport so small images stay centered; grows with zoom for scroll. */
+.im-img-viewer__frame {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 48px 24px 16px;
-  cursor: default;
-  touch-action: none;
-  position: relative;
+  box-sizing: border-box;
+  line-height: 0;
 }
 
 .im-img-viewer__img {
   display: block;
-  max-width: min(96vw, 1200px);
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  cursor: default;
+  max-width: none;
+  max-height: none;
   background: transparent;
   user-select: none;
   -webkit-user-drag: none;
-}
-
-.im-img-viewer__gesture-tip {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--im-color-ink, #000000) 45%, transparent);
-  color: color-mix(in srgb, var(--im-color-surface, #ffffff) 90%, transparent);
-  font-size: 0.78rem;
-  pointer-events: none;
-  white-space: nowrap;
+  transform-origin: center center;
 }
 
 .im-img-viewer__close,
-.im-img-viewer__dock-btn {
+.im-img-viewer__dock-btn,
+.im-img-viewer__nav {
   border: 0;
   background: color-mix(in srgb, var(--im-color-surface, #ffffff) 16%, transparent);
   color: var(--im-color-surface, #ffffff);
@@ -957,12 +968,19 @@
 }
 
 .im-img-viewer__close:hover,
-.im-img-viewer__dock-btn:hover {
+.im-img-viewer__dock-btn:hover:not(:disabled),
+.im-img-viewer__nav:hover {
   background: var(--im-color-primary, #12b7f5);
 }
 
+.im-img-viewer__dock-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .im-img-viewer__close:focus-visible,
-.im-img-viewer__dock-btn:focus-visible {
+.im-img-viewer__dock-btn:focus-visible,
+.im-img-viewer__nav:focus-visible {
   outline: 2px solid var(--im-color-primary, #12b7f5);
   outline-offset: 2px;
 }
@@ -975,6 +993,34 @@
   height: 36px;
   font-size: 1rem;
   z-index: 2;
+}
+
+.im-img-viewer__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  font-size: 1.8rem;
+  line-height: 1;
+  z-index: 2;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.im-img-viewer--chrome .im-img-viewer__nav {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.im-img-viewer__nav--prev {
+  left: 12px;
+}
+
+.im-img-viewer__nav--next {
+  right: 12px;
 }
 
 .im-img-viewer__dock {
@@ -1002,6 +1048,23 @@
   font-size: 0.9rem;
   opacity: 0.85;
   z-index: 2;
+}
+
+@media (max-width: 720px) {
+  .im-img-viewer__nav {
+    width: 40px;
+    height: 40px;
+    font-size: 1.6rem;
+    background: color-mix(in srgb, var(--im-color-ink, #000000) 40%, transparent);
+  }
+
+  .im-img-viewer__nav--prev {
+    left: 8px;
+  }
+
+  .im-img-viewer__nav--next {
+    right: 8px;
+  }
 }
 
 /* Pending paste attachments (composer strip + dedicated gallery) */
@@ -1100,6 +1163,12 @@
 .im-paste-strip__x:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.im-paste-strip__file-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
 }
 
 .im-paste-strip__file {

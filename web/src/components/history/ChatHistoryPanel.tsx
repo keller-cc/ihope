@@ -17,6 +17,7 @@ import {
   parseVoiceBody,
 } from '@/lib/chatFormat'
 import { Avatar } from '@/components/Avatar'
+import { FileTypeIcon } from '@/components/chat/FileTypeIcon'
 
 export type HistoryTab = 'all' | 'media' | 'files'
 
@@ -542,7 +543,9 @@ function FileList({
             className="im-history-row"
             onClick={() => onJump(m.id)}
           >
-            <Avatar name={m.senderUsername || '?'} src={m.senderAvatarUrl} size="sm" />
+            <span className="im-history-row__file-icon" aria-hidden>
+              <FileTypeIcon name={f?.name || 'file'} mime={f?.mime} size={28} />
+            </span>
             <span className="im-history-row__main">
               <span className="im-history-row__top">
                 <strong>{f?.name || '文件'}</strong>

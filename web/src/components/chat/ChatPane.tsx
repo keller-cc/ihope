@@ -34,6 +34,8 @@ import { CHAT_EMOJIS } from '@/lib/emojis'
 import { chatBgStyle, resolveUserTheme } from '@/lib/chatBg'
 import { Avatar } from '@/components/Avatar'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useChatImageGallery } from '@/hooks/useChatImageGallery'
+import { FileTypeIcon } from './FileTypeIcon'
 import { ImageViewer } from './ImageViewer'
 import { PasteAttachStrip } from './PasteAttachStrip'
 import { PasteImageGallery } from './PasteImageGallery'
@@ -190,7 +192,7 @@ export function ChatPane({
   const texture = theme?.texture && theme.texture !== 'none' ? theme.texture : null
   const pressTimer = useRef<number | null>(null)
   const ignoreClickUntil = useRef(0)
-  const [viewer, setViewer] = useState<{ thumb: string; url: string } | null>(null)
+  const imageGallery = useChatImageGallery(conversation?.id)
   const paste = usePasteAttach(conversation?.id)
   const attachBusy = !!sendingMedia || paste.flushing
   const [emojiOpen, setEmojiOpen] = useState(false)
@@ -849,7 +851,7 @@ export function ChatPane({
                         if (selectMode || m.pending) return
                         press?.onClick(e)
                         if (Date.now() < ignoreClickUntil.current) return
-                        setViewer({ thumb: img.thumbUrl, url: img.url })
+                        void imageGallery.openFromMessage(m)
                       }}
                     >
                       <img
@@ -885,7 +887,9 @@ export function ChatPane({
                         if (Date.now() < ignoreClickUntil.current) e.preventDefault()
                       }}
                     >
-                      <span className="im-msg__file-icon">📄</span>
+                      <span className="im-msg__file-icon" aria-hidden>
+                        <FileTypeIcon name={file.name} mime={file.mime} size={34} />
+                      </span>
                       <span>
                         <strong>{file.name}</strong>
                         <span className="im-muted">{formatFileSize(file.size)}</span>
@@ -1335,10 +1339,16 @@ export function ChatPane({
       )}
 
       <ImageViewer
-        open={!!viewer}
-        thumbUrl={viewer?.thumb || ''}
-        originalUrl={viewer?.url || ''}
-        onClose={() => setViewer(null)}
+        open={imageGallery.open}
+        images={imageGallery.images}
+        index={imageGallery.index}
+        onIndex={imageGallery.setIndex}
+        hasMorePrev={imageGallery.hasMorePrev}
+        hasMoreNext={imageGallery.hasMoreNext}
+        edgeBusy={imageGallery.edgeBusy}
+        onNeedPrev={imageGallery.loadOlder}
+        onNeedNext={imageGallery.loadNewer}
+        onClose={imageGallery.close}
       />
 
       <PasteImageGallery
@@ -1404,12 +1414,14 @@ export function ChatPane({
                         <button
                           type="button"
                           className="im-msg__image"
-                          onClick={() =>
-                            setViewer({
-                              thumb: it.thumbUrl || '',
-                              url: it.url || it.thumbUrl || '',
-                            })
-                          }
+                          onClick={() => {
+                            imageGallery.openOneshot([
+                              {
+                                thumbUrl: it.thumbUrl || '',
+                                originalUrl: it.url || it.thumbUrl || '',
+                              },
+                            ])
+                          }}
                         >
                           <img src={it.thumbUrl} alt="" />
                         </button>

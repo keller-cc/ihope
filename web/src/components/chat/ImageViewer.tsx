@@ -1,9 +1,9 @@
-﻿import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ZoomInIcon, ZoomOutIcon } from 'tdesign-icons-react'
 import { loadOriginalImage, peekCachedOriginal } from '@/lib/imageCache'
 import { useIsMobile } from '@/hooks/useIsMobile'
 
-/** Photo-viewer style curved rotate arrow (ccw when mirrored). */
 function RotateArrowIcon({ mirrored }: { mirrored?: boolean }) {
   return (
     <svg
@@ -31,40 +31,221 @@ function RotateArrowIcon({ mirrored }: { mirrored?: boolean }) {
   )
 }
 
-type Props = {
-  open: boolean
+export type ViewerImage = {
   thumbUrl: string
   originalUrl: string
+}
+
+type Props = {
+  open: boolean
+  images: ViewerImage[]
+  index: number
+  onIndex: (i: number) => void
   onClose: () => void
+  hasMorePrev?: boolean
+  hasMoreNext?: boolean
+  edgeBusy?: boolean
+  onNeedPrev?: () => void
+  onNeedNext?: () => void
 }
 
-function touchAngle(a: Touch, b: Touch): number {
-  return (Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180) / Math.PI
+const MIN_ZOOM = 1
+const MAX_ZOOM = 4
+const SWIPE_PX = 88
+/** Only treat as 长图/宽图 when aspect is clearly extreme. */
+const LONG_ASPECT = 2.4
+const CHROME_MS = 2800
+
+function clamp(n: number, lo: number, hi: number) {
+  return Math.min(hi, Math.max(lo, n))
 }
 
-function snap90(deg: number): number {
-  const n = ((Math.round(deg / 90) % 4) + 4) % 4
-  return n * 90
+/** Contain by default; edge-fill only for true long/panorama shots. */
+function fitSize(
+  nw: number,
+  nh: number,
+  stageW: number,
+  stageH: number,
+  zoom: number,
+  mobile: boolean,
+) {
+  if (nw <= 0 || nh <= 0 || stageW <= 0 || stageH <= 0) return { w: 0, h: 0 }
+  const maxW = mobile ? stageW : Math.min(stageW * 0.72, 960)
+  const maxH = mobile ? stageH : stageH * 0.88
+  const fitW = maxW / nw
+  const fitH = maxH / nh
+  let base = Math.min(fitW, fitH)
+  if (nh / nw >= LONG_ASPECT && nh * fitW > maxH) base = fitW
+  else if (nw / nh >= LONG_ASPECT && nw * fitH > maxW) base = fitH
+  return { w: nw * base * zoom, h: nh * base * zoom }
 }
 
-export function ImageViewer({ open, thumbUrl, originalUrl, onClose }: Props) {
+export function ImageViewer({
+  open,
+  images,
+  index,
+  onIndex,
+  onClose,
+  hasMorePrev = false,
+  hasMoreNext = false,
+  edgeBusy = false,
+  onNeedPrev,
+  onNeedNext,
+}: Props) {
   const isMobile = useIsMobile()
+  const safeIndex = images.length ? clamp(index, 0, images.length - 1) : 0
+  const current = images[safeIndex]
+  const thumbUrl = current?.thumbUrl || ''
+  const originalUrl = current?.originalUrl || ''
+  const canPrev = safeIndex > 0 || hasMorePrev
+  const canNext = safeIndex < images.length - 1 || hasMoreNext
+
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null)
+  const chromeTimer = useRef(0)
+  const zoomRef = useRef(1)
+  const pendingScroll = useRef<{ left: number; top: number } | null>(null)
+  const metaRef = useRef({ nw: 0, nh: 0, sw: 0, sh: 0, mobile: isMobile })
+
   const [src, setSrc] = useState(() => peekCachedOriginal(originalUrl) || thumbUrl)
   const [loading, setLoading] = useState(!peekCachedOriginal(originalUrl))
   const [error, setError] = useState('')
+  const [natural, setNatural] = useState({ w: 0, h: 0 })
+  const [stage, setStage] = useState({ w: 0, h: 0 })
   const [rotation, setRotation] = useState(0)
-  const rotationRef = useRef(0)
-  rotationRef.current = rotation
-  const gesture = useRef<{
-    startAngle: number
-    baseRotation: number
-  } | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [chrome, setChrome] = useState(false)
+
+  zoomRef.current = zoom
+  metaRef.current = { nw: natural.w, nh: natural.h, sw: stage.w, sh: stage.h, mobile: isMobile }
+
+  const navRef = useRef({
+    canPrev,
+    canNext,
+    edgeBusy,
+    safeIndex,
+    imagesLen: images.length,
+    hasMorePrev,
+    hasMoreNext,
+    onIndex,
+    onClose,
+    onNeedPrev,
+    onNeedNext,
+  })
+  navRef.current = {
+    canPrev,
+    canNext,
+    edgeBusy,
+    safeIndex,
+    imagesLen: images.length,
+    hasMorePrev,
+    hasMoreNext,
+    onIndex,
+    onClose,
+    onNeedPrev,
+    onNeedNext,
+  }
+
+  const pulseChrome = () => {
+    setChrome(true)
+    window.clearTimeout(chromeTimer.current)
+    chromeTimer.current = window.setTimeout(() => setChrome(false), CHROME_MS)
+  }
+
+  const go = (next: number) => {
+    const n = navRef.current
+    if (n.edgeBusy) return
+    if (next < 0) {
+      if (n.hasMorePrev) n.onNeedPrev?.()
+      return
+    }
+    if (next >= n.imagesLen) {
+      if (n.hasMoreNext) n.onNeedNext?.()
+      return
+    }
+    n.onIndex(next)
+  }
+
+  const resetView = () => {
+    setRotation(0)
+    setZoom(1)
+    zoomRef.current = 1
+    pendingScroll.current = { left: 0, top: 0 }
+    const el = scrollerRef.current
+    if (el) {
+      el.scrollTop = 0
+      el.scrollLeft = 0
+    }
+  }
+
+  /** Keep focal point fixed while zooming (viewport center or pointer). */
+  const zoomAt = (nextZoom: number, clientX?: number, clientY?: number) => {
+    const el = scrollerRef.current
+    const prev = zoomRef.current
+    const next = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM)
+    if (Math.abs(next - prev) < 0.001) return
+
+    const { nw, nh, sw, sh, mobile } = metaRef.current
+    const prevSize = fitSize(nw, nh, sw, sh, prev, mobile)
+    const nextSize = fitSize(nw, nh, sw, sh, next, mobile)
+    const prevBox = { w: Math.max(sw, prevSize.w), h: Math.max(sh, prevSize.h) }
+    const nextBox = { w: Math.max(sw, nextSize.w), h: Math.max(sh, nextSize.h) }
+    const prevOx = (prevBox.w - prevSize.w) / 2
+    const prevOy = (prevBox.h - prevSize.h) / 2
+
+    let fracX = 0.5
+    let fracY = 0.5
+    let vx = sw / 2
+    let vy = sh / 2
+    if (el && prevSize.w > 0 && prevSize.h > 0) {
+      const rect = el.getBoundingClientRect()
+      vx = clientX != null ? clientX - rect.left : el.clientWidth / 2
+      vy = clientY != null ? clientY - rect.top : el.clientHeight / 2
+      fracX = clamp((el.scrollLeft + vx - prevOx) / prevSize.w, 0, 1)
+      fracY = clamp((el.scrollTop + vy - prevOy) / prevSize.h, 0, 1)
+    }
+
+    const nextOx = (nextBox.w - nextSize.w) / 2
+    const nextOy = (nextBox.h - nextSize.h) / 2
+    pendingScroll.current = {
+      left: nextOx + fracX * nextSize.w - vx,
+      top: nextOy + fracY * nextSize.h - vy,
+    }
+    setZoom(next)
+    zoomRef.current = next
+  }
+
+  useLayoutEffect(() => {
+    const pending = pendingScroll.current
+    const el = scrollerRef.current
+    if (!pending || !el) return
+    pendingScroll.current = null
+    el.scrollLeft = pending.left
+    el.scrollTop = pending.top
+  }, [zoom, natural, stage])
+
+  useEffect(() => () => window.clearTimeout(chromeTimer.current), [])
 
   useEffect(() => {
     if (!open) return
-    setRotation(0)
-    rotationRef.current = 0
-    gesture.current = null
+    const el = scrollerRef.current
+    if (!el) return
+    const measure = () => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (w > 0 && h > 0) setStage({ w, h })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [open])
+
+  useEffect(() => {
+    if (!open || !originalUrl) return
+    resetView()
+    setNatural({ w: 0, h: 0 })
+    setChrome(false)
     const cached = peekCachedOriginal(originalUrl)
     if (cached) {
       setSrc(cached)
@@ -92,6 +273,7 @@ export function ImageViewer({ open, thumbUrl, originalUrl, onClose }: Props) {
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, originalUrl, thumbUrl])
 
   useEffect(() => {
@@ -99,12 +281,30 @@ export function ImageViewer({ open, thumbUrl, originalUrl, onClose }: Props) {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key === 'r' || e.key === 'R') {
-        setRotation((deg) => (deg + 90) % 360)
+      const n = navRef.current
+      if (e.key === 'Escape') {
+        n.onClose()
+        return
       }
-      if (e.key === 'l' || e.key === 'L') {
-        setRotation((deg) => (deg + 270) % 360)
+      if (e.key === 'ArrowLeft' && n.canPrev && !n.edgeBusy) {
+        e.preventDefault()
+        go(n.safeIndex - 1)
+        return
+      }
+      if (e.key === 'ArrowRight' && n.canNext && !n.edgeBusy) {
+        e.preventDefault()
+        go(n.safeIndex + 1)
+        return
+      }
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault()
+        zoomAt(zoomRef.current * 1.25)
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault()
+        zoomAt(zoomRef.current / 1.25)
+      } else if (e.key === '0') {
+        e.preventDefault()
+        resetView()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -112,100 +312,193 @@ export function ImageViewer({ open, thumbUrl, originalUrl, onClose }: Props) {
       document.body.style.overflow = prev
       window.removeEventListener('keydown', onKey)
     }
-  }, [open, onClose])
+  }, [open])
 
-  if (!open) return null
+  if (!open || !current) return null
 
-  const sideways = rotation % 180 !== 0
+  const size = fitSize(natural.w, natural.h, stage.w, stage.h, zoom, isMobile)
+  const boxW = Math.max(stage.w, size.w)
+  const boxH = Math.max(stage.h, size.h)
+  const overflowY = size.h > stage.h + 2
+  const overflowX = size.w > stage.w + 2
 
-  const onTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      gesture.current = {
-        startAngle: touchAngle(e.touches[0], e.touches[1]),
-        baseRotation: rotationRef.current,
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    const el = scrollerRef.current
+    if (!el) return
+    dragRef.current = { x: e.clientX, y: e.clientY, sx: el.scrollLeft, sy: el.scrollTop }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const start = dragRef.current
+    const el = scrollerRef.current
+    if (!start || !el) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    if (overflowY && Math.abs(dy) >= Math.abs(dx)) el.scrollTop = start.sy - dy
+    else if (overflowX && Math.abs(dx) > Math.abs(dy)) el.scrollLeft = start.sx - dx
+  }
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const start = dragRef.current
+    const el = scrollerRef.current
+    dragRef.current = null
+    if (!start) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    if (Math.hypot(dx, dy) < 12) {
+      if (chrome) {
+        setChrome(false)
+        window.clearTimeout(chromeTimer.current)
+      } else {
+        pulseChrome()
       }
+      return
     }
-  }
-
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length !== 2 || !gesture.current) return
-    e.preventDefault()
-    const ang = touchAngle(e.touches[0], e.touches[1])
-    const delta = ang - gesture.current.startAngle
-    setRotation(gesture.current.baseRotation + delta)
-  }
-
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (e.touches.length >= 2) return
-    if (gesture.current) {
-      setRotation((deg) => snap90(deg))
-      gesture.current = null
+    if (zoom > 1.01) return
+    if (el && (Math.abs(el.scrollTop - start.sy) > 8 || Math.abs(el.scrollLeft - start.sx) > 8)) {
+      return
     }
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.6) return
+    go(dx > 0 ? safeIndex - 1 : safeIndex + 1)
   }
 
   return createPortal(
     <div
-      className="im-img-viewer"
+      className={chrome ? 'im-img-viewer im-img-viewer--chrome' : 'im-img-viewer'}
       role="dialog"
       aria-modal
+      aria-label="图片查看"
       onClick={onClose}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      onMouseMove={() => {
+        if (!isMobile) pulseChrome()
+      }}
     >
       <button type="button" className="im-img-viewer__close" onClick={onClose} aria-label="关闭">
         ✕
       </button>
-      {loading && <div className="im-img-viewer__hint">加载原图…</div>}
+      {(loading || edgeBusy) && (
+        <div className="im-img-viewer__hint">{edgeBusy ? '加载更多图片…' : '加载原图…'}</div>
+      )}
       {error && <div className="im-img-viewer__hint">{error}</div>}
 
+      {canPrev && (
+        <button
+          type="button"
+          className="im-img-viewer__nav im-img-viewer__nav--prev"
+          aria-label="上一张"
+          onClick={(e) => {
+            e.stopPropagation()
+            pulseChrome()
+            go(safeIndex - 1)
+          }}
+        >
+          ‹
+        </button>
+      )}
+      {canNext && (
+        <button
+          type="button"
+          className="im-img-viewer__nav im-img-viewer__nav--next"
+          aria-label="下一张"
+          onClick={(e) => {
+            e.stopPropagation()
+            pulseChrome()
+            go(safeIndex + 1)
+          }}
+        >
+          ›
+        </button>
+      )}
+
       <div
+        ref={scrollerRef}
         className="im-img-viewer__stage"
         onClick={(e) => e.stopPropagation()}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={onTouchEnd}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          zoomAt(zoomRef.current > 1.05 ? 1 : 2.5, e.clientX, e.clientY)
+        }}
+        onWheel={(e) => {
+          if (!e.ctrlKey) return
+          e.preventDefault()
+          zoomAt(zoomRef.current * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX, e.clientY)
+        }}
       >
-        <img
-          className="im-img-viewer__img"
-          src={src}
-          alt=""
-          draggable={false}
-          style={{
-            transform: `rotate(${rotation}deg)`,
-            maxWidth: sideways ? 'min(90vh, 100%)' : undefined,
-            maxHeight: sideways ? 'min(96vw, 100%)' : undefined,
-          }}
-        />
-        {isMobile && (
-          <p className="im-img-viewer__gesture-tip">双指旋转可调整方向</p>
-        )}
+        <div
+          className="im-img-viewer__frame"
+          style={stage.w ? { width: boxW || stage.w, height: boxH || stage.h } : undefined}
+        >
+          <img
+            className="im-img-viewer__img"
+            src={src}
+            alt=""
+            draggable={false}
+            onLoad={(e) => {
+              const { naturalWidth: nw, naturalHeight: nh } = e.currentTarget
+              setNatural({ w: nw, h: nh })
+              const el = scrollerRef.current
+              if (el) {
+                el.scrollTop = 0
+                el.scrollLeft = 0
+              }
+            }}
+            style={{
+              width: size.w || 'auto',
+              height: size.h || 'auto',
+              transform: rotation ? `rotate(${rotation}deg)` : undefined,
+            }}
+          />
+        </div>
       </div>
 
-      {!isMobile && (
-        <div
-          className="im-img-viewer__dock"
-          onClick={(e) => e.stopPropagation()}
+      <div className="im-img-viewer__dock" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          className="im-img-viewer__dock-btn"
+          title="缩小"
+          aria-label="缩小"
+          disabled={zoom <= MIN_ZOOM}
+          onClick={() => zoomAt(zoomRef.current / 1.25)}
         >
-          <button
-            type="button"
-            className="im-img-viewer__dock-btn"
-            title="逆时针"
-            aria-label="逆时针"
-            onClick={() => setRotation((deg) => (deg + 270) % 360)}
-          >
-            <RotateArrowIcon mirrored />
-          </button>
-          <button
-            type="button"
-            className="im-img-viewer__dock-btn"
-            title="顺时针"
-            aria-label="顺时针"
-            onClick={() => setRotation((deg) => (deg + 90) % 360)}
-          >
-            <RotateArrowIcon />
-          </button>
-        </div>
-      )}
+          <ZoomOutIcon size={22} />
+        </button>
+        <button
+          type="button"
+          className="im-img-viewer__dock-btn"
+          title="放大"
+          aria-label="放大"
+          disabled={zoom >= MAX_ZOOM}
+          onClick={() => zoomAt(zoomRef.current * 1.25)}
+        >
+          <ZoomInIcon size={22} />
+        </button>
+        <button
+          type="button"
+          className="im-img-viewer__dock-btn"
+          title="逆时针"
+          aria-label="逆时针"
+          onClick={() => setRotation((d) => (d + 270) % 360)}
+        >
+          <RotateArrowIcon mirrored />
+        </button>
+        <button
+          type="button"
+          className="im-img-viewer__dock-btn"
+          title="顺时针"
+          aria-label="顺时针"
+          onClick={() => setRotation((d) => (d + 90) % 360)}
+        >
+          <RotateArrowIcon />
+        </button>
+      </div>
     </div>,
     document.body,
   )

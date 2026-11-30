@@ -1771,6 +1771,7 @@ func (s *Server) handleListMessages(w http.ResponseWriter, r *http.Request, user
 	opts := chat.ListMessagesOpts{
 		Limit:     50,
 		Before:    before,
+		After:     q.Get("after"),
 		Type:      q.Get("type"),
 		SenderID:  q.Get("senderId"),
 		SenderIDs: splitCSV(q.Get("senderIds")),

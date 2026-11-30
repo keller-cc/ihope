@@ -546,6 +546,7 @@ export const api = {
     id: string,
     opts?: {
       before?: string
+      after?: string
       type?: string
       senderId?: string
       senderIds?: string[]
@@ -554,6 +555,7 @@ export const api = {
   ) => {
     const p = new URLSearchParams()
     if (opts?.before) p.set('before', opts.before)
+    if (opts?.after) p.set('after', opts.after)
     if (opts?.type) p.set('type', opts.type)
     if (opts?.senderId) p.set('senderId', opts.senderId)
     if (opts?.senderIds?.length) p.set('senderIds', opts.senderIds.join(','))

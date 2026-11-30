@@ -14,7 +14,8 @@ import (
 // ListMessagesOpts filters conversation history.
 type ListMessagesOpts struct {
 	Limit     int
-	Before    string // created_at timestamptz cursor (exclusive)
+	Before    string // created_at timestamptz cursor (exclusive): older page
+	After     string // created_at timestamptz cursor (exclusive): newer page (ignores Before)
 	Type      string // image | file | text | forward | voice
 	SenderID  string // single (legacy)
 	SenderIDs []string
@@ -69,6 +70,10 @@ func (s *Service) ListMessagesFiltered(ctx context.Context, conversationID, user
 		where = append(where, "m.type = $"+strconv.Itoa(argN))
 		args = append(args, msgType)
 		argN++
+		// Media / typed history tabs skip recalled stubs (album + file/voice lists).
+		if msgType == "image" || msgType == "file" || msgType == "voice" {
+			where = append(where, "m.recalled_at IS NULL")
+		}
 	}
 	if len(senderIDs) == 1 {
 		where = append(where, "m.sender_id = $"+strconv.Itoa(argN)+"::uuid")
@@ -84,13 +89,25 @@ func (s *Service) ListMessagesFiltered(ctx context.Context, conversationID, user
 		args = append(args, day)
 		argN++
 	}
-	if strings.TrimSpace(opts.Before) != "" {
+	after := strings.TrimSpace(opts.After)
+	before := strings.TrimSpace(opts.Before)
+	// After takes precedence: page of messages newer than the cursor (ASC).
+	newerPage := after != ""
+	if newerPage {
+		where = append(where, "m.created_at > $"+strconv.Itoa(argN)+"::timestamptz")
+		args = append(args, after)
+		argN++
+	} else if before != "" {
 		where = append(where, "m.created_at < $"+strconv.Itoa(argN)+"::timestamptz")
-		args = append(args, opts.Before)
+		args = append(args, before)
 		argN++
 	}
 	args = append(args, fetch)
 	limitPH := "$" + strconv.Itoa(argN)
+	order := "DESC"
+	if newerPage {
+		order = "ASC"
+	}
 
 	q := `
 		SELECT m.id::text, m.conversation_id::text, m.sender_id::text, m.type, m.body_sealed, m.created_at::text,
@@ -101,7 +118,7 @@ func (s *Service) ListMessagesFiltered(ctx context.Context, conversationID, user
 		JOIN users u ON u.id = m.sender_id
 		LEFT JOIN conversation_members cm ON cm.conversation_id = m.conversation_id AND cm.user_id = m.sender_id
 		WHERE ` + strings.Join(where, " AND ") + `
-		ORDER BY m.created_at DESC
+		ORDER BY m.created_at ` + order + `
 		LIMIT ` + limitPH
 
 	rows, err := s.pool.Query(ctx, q, args...)
@@ -121,8 +138,11 @@ func (s *Service) ListMessagesFiltered(ctx context.Context, conversationID, user
 	if out == nil {
 		out = []Message{}
 	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
+	// Older/latest pages are fetched DESC; reverse to chronological ascending.
+	if !newerPage {
+		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+			out[i], out[j] = out[j], out[i]
+		}
 	}
 	if err := s.attachMentions(ctx, out); err != nil {
 		return nil, false, err
