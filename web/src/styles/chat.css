@@ -906,29 +906,21 @@
   inset: 0;
   z-index: 10000;
   background: color-mix(in srgb, var(--im-color-ink, #000000) 88%, transparent);
-  display: flex;
-  flex-direction: column;
   cursor: zoom-out;
   box-sizing: border-box;
   padding: 0;
 }
 
+/* Full-bleed stage so fit/center use the whole viewport (dock overlays). */
 .im-img-viewer__stage {
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: none;
-  position: relative;
   cursor: default;
   scrollbar-width: none;
   box-sizing: border-box;
-}
-
-@media (min-width: 861px) {
-  .im-img-viewer__stage {
-    padding: 24px 48px 8px;
-  }
 }
 
 .im-img-viewer__stage::-webkit-scrollbar {
@@ -1010,11 +1002,6 @@
   transition: opacity 0.18s ease;
 }
 
-.im-img-viewer--chrome .im-img-viewer__nav {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 .im-img-viewer__nav--prev {
   left: 12px;
 }
@@ -1024,7 +1011,11 @@
 }
 
 .im-img-viewer__dock {
-  flex: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   justify-content: center;
   gap: 16px;
@@ -1032,6 +1023,15 @@
   background: color-mix(in srgb, var(--im-color-ink, #000000) 55%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--im-color-surface, #ffffff) 12%, transparent);
   cursor: default;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.im-img-viewer--chrome .im-img-viewer__nav,
+.im-img-viewer--chrome .im-img-viewer__dock {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .im-img-viewer__dock-btn {

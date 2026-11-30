@@ -56,28 +56,65 @@ const SWIPE_PX = 88
 const LONG_ASPECT = 2.4
 const CHROME_MS = 2800
 
+type ScrollIntent = { kind: 'center' } | { kind: 'abs'; left: number; top: number }
+
 function clamp(n: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, n))
 }
 
-/** Contain by default; edge-fill only for true long/panorama shots. */
-function fitSize(
+function isSideways(rotation: number) {
+  const r = ((rotation % 360) + 360) % 360
+  return r === 90 || r === 270
+}
+
+/** Size the image as it appears after rotation (visual box). */
+function fitVisual(
   nw: number,
   nh: number,
   stageW: number,
   stageH: number,
   zoom: number,
   mobile: boolean,
+  rotation: number,
 ) {
   if (nw <= 0 || nh <= 0 || stageW <= 0 || stageH <= 0) return { w: 0, h: 0 }
-  const maxW = mobile ? stageW : Math.min(stageW * 0.72, 960)
-  const maxH = mobile ? stageH : stageH * 0.88
-  const fitW = maxW / nw
-  const fitH = maxH / nh
-  let base = Math.min(fitW, fitH)
-  if (nh / nw >= LONG_ASPECT && nh * fitW > maxH) base = fitW
-  else if (nw / nh >= LONG_ASPECT && nw * fitH > maxW) base = fitH
-  return { w: nw * base * zoom, h: nh * base * zoom }
+  const swap = isSideways(rotation)
+  const aw = swap ? nh : nw
+  const ah = swap ? nw : nh
+
+  let vw: number
+  let vh: number
+  if (mobile) {
+    if (aw / ah >= LONG_ASPECT) {
+      const base = stageH / ah
+      vw = aw * base * zoom
+      vh = stageH * zoom
+    } else {
+      const base = stageW / aw
+      vw = stageW * zoom
+      vh = ah * base * zoom
+    }
+  } else {
+    const maxW = Math.min(stageW * 0.72, 960)
+    const maxH = stageH * 0.88
+    const fitW = maxW / aw
+    const fitH = maxH / ah
+    let base = Math.min(fitW, fitH)
+    if (ah / aw >= LONG_ASPECT && ah * fitW > maxH) base = fitW
+    else if (aw / ah >= LONG_ASPECT && aw * fitH > maxW) base = fitH
+    vw = aw * base * zoom
+    vh = ah * base * zoom
+  }
+
+  // Layout box is pre-rotate; CSS rotate maps it to the visual size above.
+  return swap ? { w: vh, h: vw } : { w: vw, h: vh }
+}
+
+function centerScroll(stageW: number, stageH: number, sizeW: number, sizeH: number) {
+  return {
+    left: Math.max(0, (Math.max(stageW, sizeW) - stageW) / 2),
+    top: Math.max(0, (Math.max(stageH, sizeH) - stageH) / 2),
+  }
 }
 
 export function ImageViewer({
@@ -104,8 +141,8 @@ export function ImageViewer({
   const dragRef = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null)
   const chromeTimer = useRef(0)
   const zoomRef = useRef(1)
-  const pendingScroll = useRef<{ left: number; top: number } | null>(null)
-  const metaRef = useRef({ nw: 0, nh: 0, sw: 0, sh: 0, mobile: isMobile })
+  const scrollIntent = useRef<ScrollIntent | null>({ kind: 'center' })
+  const metaRef = useRef({ nw: 0, nh: 0, sw: 0, sh: 0, mobile: isMobile, rotation: 0 })
 
   const [src, setSrc] = useState(() => peekCachedOriginal(originalUrl) || thumbUrl)
   const [loading, setLoading] = useState(!peekCachedOriginal(originalUrl))
@@ -117,7 +154,14 @@ export function ImageViewer({
   const [chrome, setChrome] = useState(false)
 
   zoomRef.current = zoom
-  metaRef.current = { nw: natural.w, nh: natural.h, sw: stage.w, sh: stage.h, mobile: isMobile }
+  metaRef.current = {
+    nw: natural.w,
+    nh: natural.h,
+    sw: stage.w,
+    sh: stage.h,
+    mobile: isMobile,
+    rotation,
+  }
 
   const navRef = useRef({
     canPrev,
@@ -170,12 +214,13 @@ export function ImageViewer({
     setRotation(0)
     setZoom(1)
     zoomRef.current = 1
-    pendingScroll.current = { left: 0, top: 0 }
-    const el = scrollerRef.current
-    if (el) {
-      el.scrollTop = 0
-      el.scrollLeft = 0
-    }
+    scrollIntent.current = { kind: 'center' }
+  }
+
+  const rotateBy = (delta: number) => {
+    pulseChrome()
+    scrollIntent.current = { kind: 'center' }
+    setRotation((d) => (d + delta) % 360)
   }
 
   /** Keep focal point fixed while zooming (viewport center or pointer). */
@@ -185,9 +230,9 @@ export function ImageViewer({
     const next = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM)
     if (Math.abs(next - prev) < 0.001) return
 
-    const { nw, nh, sw, sh, mobile } = metaRef.current
-    const prevSize = fitSize(nw, nh, sw, sh, prev, mobile)
-    const nextSize = fitSize(nw, nh, sw, sh, next, mobile)
+    const { nw, nh, sw, sh, mobile, rotation: rot } = metaRef.current
+    const prevSize = fitVisual(nw, nh, sw, sh, prev, mobile, rot)
+    const nextSize = fitVisual(nw, nh, sw, sh, next, mobile, rot)
     const prevBox = { w: Math.max(sw, prevSize.w), h: Math.max(sh, prevSize.h) }
     const nextBox = { w: Math.max(sw, nextSize.w), h: Math.max(sh, nextSize.h) }
     const prevOx = (prevBox.w - prevSize.w) / 2
@@ -205,24 +250,34 @@ export function ImageViewer({
       fracY = clamp((el.scrollTop + vy - prevOy) / prevSize.h, 0, 1)
     }
 
-    const nextOx = (nextBox.w - nextSize.w) / 2
-    const nextOy = (nextBox.h - nextSize.h) / 2
-    pendingScroll.current = {
-      left: nextOx + fracX * nextSize.w - vx,
-      top: nextOy + fracY * nextSize.h - vy,
+    scrollIntent.current = {
+      kind: 'abs',
+      left: (nextBox.w - nextSize.w) / 2 + fracX * nextSize.w - vx,
+      top: (nextBox.h - nextSize.h) / 2 + fracY * nextSize.h - vy,
     }
     setZoom(next)
     zoomRef.current = next
   }
 
   useLayoutEffect(() => {
-    const pending = pendingScroll.current
     const el = scrollerRef.current
-    if (!pending || !el) return
-    pendingScroll.current = null
-    el.scrollLeft = pending.left
-    el.scrollTop = pending.top
-  }, [zoom, natural, stage])
+    const intent = scrollIntent.current
+    if (!el || !intent || !stage.w || !stage.h) return
+
+    if (intent.kind === 'abs') {
+      scrollIntent.current = null
+      el.scrollLeft = intent.left
+      el.scrollTop = intent.top
+      return
+    }
+
+    if (!natural.w || !natural.h) return
+    const size = fitVisual(natural.w, natural.h, stage.w, stage.h, zoom, isMobile, rotation)
+    const pos = centerScroll(stage.w, stage.h, size.w, size.h)
+    el.scrollLeft = pos.left
+    el.scrollTop = pos.top
+    scrollIntent.current = null
+  }, [zoom, natural, stage, isMobile, rotation])
 
   useEffect(() => () => window.clearTimeout(chromeTimer.current), [])
 
@@ -231,9 +286,10 @@ export function ImageViewer({
     const el = scrollerRef.current
     if (!el) return
     const measure = () => {
+      // Stage has no padding; client* is the content box used for fit/center.
       const w = el.clientWidth
       const h = el.clientHeight
-      if (w > 0 && h > 0) setStage({ w, h })
+      if (w > 0 && h > 0) setStage((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -316,7 +372,7 @@ export function ImageViewer({
 
   if (!open || !current) return null
 
-  const size = fitSize(natural.w, natural.h, stage.w, stage.h, zoom, isMobile)
+  const size = fitVisual(natural.w, natural.h, stage.w, stage.h, zoom, isMobile, rotation)
   const boxW = Math.max(stage.w, size.w)
   const boxH = Math.max(stage.h, size.h)
   const overflowY = size.h > stage.h + 2
@@ -444,11 +500,6 @@ export function ImageViewer({
             onLoad={(e) => {
               const { naturalWidth: nw, naturalHeight: nh } = e.currentTarget
               setNatural({ w: nw, h: nh })
-              const el = scrollerRef.current
-              if (el) {
-                el.scrollTop = 0
-                el.scrollLeft = 0
-              }
             }}
             style={{
               width: size.w || 'auto',
@@ -459,14 +510,23 @@ export function ImageViewer({
         </div>
       </div>
 
-      <div className="im-img-viewer__dock" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="im-img-viewer__dock"
+        onClick={(e) => {
+          e.stopPropagation()
+          pulseChrome()
+        }}
+      >
         <button
           type="button"
           className="im-img-viewer__dock-btn"
           title="缩小"
           aria-label="缩小"
           disabled={zoom <= MIN_ZOOM}
-          onClick={() => zoomAt(zoomRef.current / 1.25)}
+          onClick={() => {
+            pulseChrome()
+            zoomAt(zoomRef.current / 1.25)
+          }}
         >
           <ZoomOutIcon size={22} />
         </button>
@@ -476,7 +536,10 @@ export function ImageViewer({
           title="放大"
           aria-label="放大"
           disabled={zoom >= MAX_ZOOM}
-          onClick={() => zoomAt(zoomRef.current * 1.25)}
+          onClick={() => {
+            pulseChrome()
+            zoomAt(zoomRef.current * 1.25)
+          }}
         >
           <ZoomInIcon size={22} />
         </button>
@@ -485,7 +548,7 @@ export function ImageViewer({
           className="im-img-viewer__dock-btn"
           title="逆时针"
           aria-label="逆时针"
-          onClick={() => setRotation((d) => (d + 270) % 360)}
+          onClick={() => rotateBy(270)}
         >
           <RotateArrowIcon mirrored />
         </button>
@@ -494,7 +557,7 @@ export function ImageViewer({
           className="im-img-viewer__dock-btn"
           title="顺时针"
           aria-label="顺时针"
-          onClick={() => setRotation((d) => (d + 90) % 360)}
+          onClick={() => rotateBy(90)}
         >
           <RotateArrowIcon />
         </button>
