@@ -22,9 +22,7 @@ import (
 	"github.com/keller-cc/ihope/appserver/internal/call"
 	"github.com/keller-cc/ihope/appserver/internal/chat"
 	"github.com/keller-cc/ihope/appserver/internal/emailnotify"
-	"github.com/keller-cc/ihope/appserver/internal/games"
 	"github.com/keller-cc/ihope/appserver/internal/hub"
-	"github.com/keller-cc/ihope/appserver/internal/manila"
 	"github.com/keller-cc/ihope/appserver/internal/qqbot"
 	"github.com/keller-cc/ihope/appserver/internal/quotes"
 	"github.com/keller-cc/ihope/appserver/internal/ratelimit"
@@ -34,25 +32,23 @@ import (
 )
 
 type Server struct {
-	auth        *auth.Service
-	chat        *chat.Service
-	admin       *admin.Service
-	gameSvc     *games.Service
-	manilaStore *manila.Store
-	manilaMgr   *manila.Manager
-	hub         *hub.Hub
-	calls       *call.Service
-	qq          *qqbot.Service
-	emailNotify *emailnotify.Service
-	notices     *updatenotice.Store
-	cors        string
-	qqPath      string
+	auth               *auth.Service
+	chat               *chat.Service
+	admin              *admin.Service
+	hub                *hub.Hub
+	calls              *call.Service
+	qq                 *qqbot.Service
+	emailNotify        *emailnotify.Service
+	notices            *updatenotice.Store
+	cors               string
+	qqPath             string
 	adminToken         string
 	uploadDir          string
 	quotesPath         string
 	webDist            string
 	turnstileSiteKey   string
 	turnstileSecretKey string
+	ssoSecret          string
 	authLimit          *ratelimit.Limiter
 	adminLimit         *ratelimit.Limiter
 	upg                websocket.Upgrader
@@ -70,9 +66,6 @@ func New(
 	authSvc *auth.Service,
 	chatSvc *chat.Service,
 	adminSvc *admin.Service,
-	gameSvc *games.Service,
-	manilaStore *manila.Store,
-	manilaMgr *manila.Manager,
 	h *hub.Hub,
 	callSvc *call.Service,
 	qq *qqbot.Service,
@@ -86,9 +79,6 @@ func New(
 		auth:               authSvc,
 		chat:               chatSvc,
 		admin:              adminSvc,
-		gameSvc:            gameSvc,
-		manilaStore:        manilaStore,
-		manilaMgr:          manilaMgr,
 		hub:                h,
 		calls:              callSvc,
 		qq:                 qq,
@@ -107,12 +97,16 @@ func New(
 		upg: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool {
 				origin := r.Header.Get("Origin")
-				if origin == "" || origin == corsOrigin {
+				if origin == "" {
 					return true
 				}
+				for _, part := range strings.Split(corsOrigin, ",") {
+					if strings.TrimSpace(part) == origin {
+						return true
+					}
+				}
 				// Local dev only: Vite may use 5174+ or 127.0.0.1 vs localhost.
-				// Production CORS_ORIGIN (non-loopback) stays an exact match.
-				cfg, err1 := url.Parse(corsOrigin)
+				cfg, err1 := url.Parse(strings.TrimSpace(strings.Split(corsOrigin, ",")[0]))
 				got, err2 := url.Parse(origin)
 				if err1 != nil || err2 != nil {
 					return false
@@ -134,6 +128,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/admin/session", s.withAuthRateLimit(s.handleAdminSession))
 	mux.HandleFunc("POST /api/auth/register", s.withAuthRateLimit(s.handleRegister))
 	mux.HandleFunc("POST /api/auth/login", s.withAuthRateLimit(s.handleLogin))
+	mux.HandleFunc("POST /api/auth/game-ticket", s.withAuth(s.handleGameTicket))
+	mux.HandleFunc("POST /api/internal/oauth/token", s.withInternal(s.handleInternalOAuthToken))
 	mux.HandleFunc("POST /api/auth/resend-verification", s.withAuthRateLimit(s.handleResendVerification))
 	mux.HandleFunc("POST /api/auth/change-unverified-email", s.withAuthRateLimit(s.handleChangeUnverifiedEmail))
 	mux.HandleFunc("POST /api/auth/forgot-password", s.withAuthRateLimit(s.handleForgotPassword))
@@ -221,14 +217,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/me/update-notices", s.withAuth(s.handleUpdateNoticeList))
 	mux.HandleFunc("GET /api/me/update-notices/{id}", s.withAuth(s.handleUpdateNoticeGet))
 	mux.HandleFunc("POST /api/me/update-notices/{id}/ack", s.withAuth(s.handleUpdateNoticeAck))
-	mux.HandleFunc("GET /api/games/dino/leaderboard", s.handleDinoLeaderboard)
-	mux.HandleFunc("POST /api/games/dino/score", s.withAuth(s.handleDinoSubmitScore))
-	mux.HandleFunc("GET /api/games/dino/me", s.withAuth(s.handleDinoMyBest))
-	mux.HandleFunc("POST /api/manila/rooms", s.withAuth(s.handleManilaCreateRoom))
-	mux.HandleFunc("GET /api/manila/rooms", s.withAuth(s.handleManilaListRooms))
-	mux.HandleFunc("POST /api/manila/rooms/{code}/join", s.withAuth(s.handleManilaJoinRoom))
-	mux.HandleFunc("GET /api/manila/rooms/{code}", s.withAuth(s.handleManilaGetRoom))
-	mux.HandleFunc("GET /api/manila/history", s.withAuth(s.handleManilaMyHistory))
 	mux.HandleFunc("GET /api/admin/users", s.withAdmin(s.handleAdminListUsers))
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.withAdmin(s.handleAdminDeleteUser))
 	mux.HandleFunc("PATCH /api/admin/users/{id}", s.withAdmin(s.handleAdminPatchUser))
@@ -255,13 +243,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/admin/fellowships", s.withAdmin(s.handleAdminCreateFellowship))
 	mux.HandleFunc("PATCH /api/admin/fellowships/{id}", s.withAdmin(s.handleAdminPatchFellowship))
 	mux.HandleFunc("DELETE /api/admin/fellowships/{id}", s.withAdmin(s.handleAdminDeleteFellowship))
-	mux.HandleFunc("GET /api/admin/games/manila/rooms", s.withAdmin(s.handleAdminManilaListRooms))
-	mux.HandleFunc("POST /api/admin/games/manila/rooms/{id}/end", s.withAdmin(s.handleAdminManilaEndRoom))
-	mux.HandleFunc("DELETE /api/admin/games/manila/rooms/{id}", s.withAdmin(s.handleAdminManilaEndRoom))
-	mux.HandleFunc("GET /api/admin/games/manila/results", s.withAdmin(s.handleAdminManilaListResults))
-	mux.HandleFunc("GET /api/admin/games/dino/leaderboard", s.withAdmin(s.handleAdminDinoLeaderboard))
-	mux.HandleFunc("PUT /api/admin/games/dino/scores/{userId}", s.withAdmin(s.handleAdminDinoSetScore))
-	mux.HandleFunc("DELETE /api/admin/games/dino/scores/{userId}", s.withAdmin(s.handleAdminDinoDeleteScores))
 	mux.HandleFunc("GET /api/admin/update-notices", s.withAdmin(s.handleAdminListUpdateNotices))
 	mux.HandleFunc("POST /api/admin/update-notices", s.withAdmin(s.handleAdminCreateUpdateNotice))
 	mux.HandleFunc("PATCH /api/admin/update-notices/{id}", s.withAdmin(s.handleAdminPatchUpdateNotice))
@@ -272,7 +253,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/public/qq-media/{name}", s.handleQQPublicMedia)
 	mux.HandleFunc("GET /ws", s.handleWS)
 	mux.HandleFunc("GET /ws/user", s.handleUserWS)
-	mux.HandleFunc("GET /ws/manila/{roomId}", s.handleManilaWS)
 	if s.webDist != "" {
 		if st, err := os.Stat(s.webDist); err == nil && st.IsDir() {
 			mux.Handle("/", s.spaFileServer())
@@ -310,9 +290,34 @@ func (s *Server) spaFileServer() http.Handler {
 	})
 }
 
+func (s *Server) corsAllowOrigin(origin string) string {
+	if origin == "" {
+		return s.cors
+	}
+	for _, part := range strings.Split(s.cors, ",") {
+		if strings.TrimSpace(part) == origin {
+			return origin
+		}
+	}
+	cfg, err1 := url.Parse(strings.TrimSpace(strings.Split(s.cors, ",")[0]))
+	got, err2 := url.Parse(origin)
+	if err1 != nil || err2 != nil {
+		return ""
+	}
+	loopback := func(h string) bool {
+		return h == "localhost" || h == "127.0.0.1" || h == "::1"
+	}
+	if loopback(cfg.Hostname()) && loopback(got.Hostname()) {
+		return origin
+	}
+	return ""
+}
+
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", s.cors)
+		if allow := s.corsAllowOrigin(r.Header.Get("Origin")); allow != "" {
+			w.Header().Set("Access-Control-Allow-Origin", allow)
+		}
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
 		if r.Method == http.MethodOptions {
@@ -323,49 +328,12 @@ func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+func (s *Server) ConfigureIdentity(ssoSecret string) {
+	s.ssoSecret = strings.TrimSpace(ssoSecret)
+}
+
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-func (s *Server) handleDinoLeaderboard(w http.ResponseWriter, r *http.Request) {
-	list, err := s.gameSvc.ListDinoLeaderboard(r.Context(), 20)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "list failed")
-		return
-	}
-	if list == nil {
-		list = []games.ScoreRow{}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"scores": list})
-}
-
-func (s *Server) handleDinoSubmitScore(w http.ResponseWriter, r *http.Request, userID string) {
-	var body struct {
-		Score int `json:"score"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid json")
-		return
-	}
-	best, improved, err := s.gameSvc.SubmitDinoScore(r.Context(), userID, body.Score)
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"best":     best,
-		"improved": improved,
-		"score":    body.Score,
-	})
-}
-
-func (s *Server) handleDinoMyBest(w http.ResponseWriter, r *http.Request, userID string) {
-	best, err := s.gameSvc.MyDinoBest(r.Context(), userID)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "query failed")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"best": best})
 }
 
 func (s *Server) handlePublicConfig(w http.ResponseWriter, r *http.Request) {
@@ -1575,8 +1543,8 @@ func (s *Server) handleCancelFriendRequest(w http.ResponseWriter, r *http.Reques
 	}
 	if toUserID != "" {
 		s.hub.PublishToUser(toUserID, map[string]any{
-			"type":      "friend.request_cancelled",
-			"requestId": id,
+			"type":       "friend.request_cancelled",
+			"requestId":  id,
 			"fromUserId": userID,
 		})
 	}
@@ -1873,9 +1841,9 @@ func (s *Server) handleMessageContext(w http.ResponseWriter, r *http.Request, us
 func (s *Server) handleForwardMessages(w http.ResponseWriter, r *http.Request, userID string) {
 	targetID := r.PathValue("id")
 	var body struct {
-		SourceConversationID string `json:"sourceConversationId"`
+		SourceConversationID string   `json:"sourceConversationId"`
 		MessageIDs           []string `json:"messageIds"`
-		Mode                 string `json:"mode"`
+		Mode                 string   `json:"mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid json")
@@ -2226,11 +2194,11 @@ func (s *Server) handleEmailNotifyPatch(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	var body struct {
-		Enabled        *bool   `json:"enabled"`
-		Mode           *string `json:"mode"`
-		BatchSize      *int    `json:"batchSize"`
-		MinIntervalSec *int    `json:"minIntervalSec"`
-		Scope          *string `json:"scope"`
+		Enabled         *bool     `json:"enabled"`
+		Mode            *string   `json:"mode"`
+		BatchSize       *int      `json:"batchSize"`
+		MinIntervalSec  *int      `json:"minIntervalSec"`
+		Scope           *string   `json:"scope"`
 		ConversationIDs *[]string `json:"conversationIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -2538,103 +2506,11 @@ func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"message": "deleted"})
 }
 
-func (s *Server) handleAdminManilaListRooms(w http.ResponseWriter, r *http.Request) {
-	_ = r
-	writeJSON(w, http.StatusOK, map[string]any{
-		"rooms":    s.manilaMgr.AdminList(),
-		"maxAge":   manila.RoomMaxAge.String(),
-		"gameId":   "manila",
-		"gameName": "马尼拉",
-	})
-}
-
-func (s *Server) handleAdminManilaEndRoom(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if err := s.manilaMgr.ForceClose(id, "admin"); err != nil {
-		if errors.Is(err, manila.ErrNotFound) {
-			writeErr(w, http.StatusNotFound, "room not found")
-			return
-		}
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"message": "ended"})
-}
-
-func (s *Server) handleAdminManilaListResults(w http.ResponseWriter, r *http.Request) {
-	limit := 50
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = n
-		}
-	}
-	list, err := s.manilaStore.ListRecentResults(r.Context(), limit)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "list failed")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": list})
-}
-
-func (s *Server) handleAdminDinoLeaderboard(w http.ResponseWriter, r *http.Request) {
-	limit := 100
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = n
-		}
-	}
-	list, err := s.gameSvc.AdminListDinoLeaderboard(r.Context(), limit)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "list failed")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"scores":   list,
-		"gameId":   "dino",
-		"gameName": "Dino Dasher",
-	})
-}
-
-func (s *Server) handleAdminDinoSetScore(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("userId")
-	var body struct {
-		Score int `json:"score"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid body")
-		return
-	}
-	if err := s.gameSvc.AdminSetDinoScore(r.Context(), userID, body.Score); err != nil {
-		msg := err.Error()
-		if msg == "invalid score" || msg == "score too high" || msg == "user id required" {
-			writeErr(w, http.StatusBadRequest, msg)
-			return
-		}
-		writeErr(w, http.StatusInternalServerError, "set score failed")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"message": "ok", "score": body.Score})
-}
-
-func (s *Server) handleAdminDinoDeleteScores(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("userId")
-	n, err := s.gameSvc.AdminDeleteDinoScores(r.Context(), userID)
-	if err != nil {
-		if err.Error() == "user id required" {
-			writeErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		writeErr(w, http.StatusInternalServerError, "delete failed")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"message": "ok", "deleted": n})
-}
-
 func (s *Server) handleAdminPatchUser(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var body struct {
-		FellowshipID   *string `json:"fellowshipId"`
-		EmailVerified  *bool   `json:"emailVerified"`
+		FellowshipID  *string `json:"fellowshipId"`
+		EmailVerified *bool   `json:"emailVerified"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid json")

@@ -6,6 +6,7 @@ import { api, AUTH_UNAUTHORIZED_EVENT, getSessionSlot, getToken, setToken, type 
 import { userSocket } from '@/lib/call/userSocket'
 import { AuthPage } from './pages/AuthPage'
 import { ChatPage } from './pages/ChatPage'
+import { OAuthAuthorizePage } from './pages/OAuthAuthorizePage'
 import { VerifyPage } from './pages/VerifyPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import './App.css'
@@ -13,36 +14,13 @@ import './App.css'
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
 )
-const GameHubPage = lazy(() =>
-  import('./games/GameHubPage').then((m) => ({ default: m.GameHubPage })),
-)
-const DinoGamePage = lazy(() =>
-  import('./games/dino/DinoGamePage').then((m) => ({ default: m.DinoGamePage })),
-)
-const ManilaLobbyPage = lazy(() =>
-  import('./games/manila/ManilaLobbyPage').then((m) => ({ default: m.ManilaLobbyPage })),
-)
-const ManilaRoomPage = lazy(() =>
-  import('./games/manila/ManilaRoomPage').then((m) => ({ default: m.ManilaRoomPage })),
-)
-const ManilaRulesPage = lazy(() =>
-  import('./games/manila/ManilaRulesPage').then((m) => ({ default: m.ManilaRulesPage })),
-)
-const ManilaBoardPreviewPage = lazy(() =>
-  import('./games/manila/ManilaBoardPreviewPage').then((m) => ({
-    default: m.ManilaBoardPreviewPage,
-  })),
-)
 
-/** Only allow in-app relative paths (games return, etc.). */
 function safeNextPath(raw: string | null): string | null {
   if (!raw) return null
   if (!raw.startsWith('/') || raw.startsWith('//')) return null
-  if (raw.startsWith('/game')) return raw
-  return null
+  return raw
 }
 
-/** Single toast for session expiry; pages listen separately to flip "logged in" UI. */
 function AuthSessionWatcher() {
   useEffect(() => {
     const onUnauth = (ev: Event) => {
@@ -146,6 +124,7 @@ export default function App() {
         <AuthSessionWatcher />
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route
@@ -153,55 +132,6 @@ export default function App() {
             element={
               <LazyRoute>
                 <AdminPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="/game"
-            element={
-              <LazyRoute>
-                <GameHubPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="/game/dinodasher"
-            element={
-              <LazyRoute>
-                <DinoGamePage />
-              </LazyRoute>
-            }
-          />
-          <Route path="/game/dino" element={<Navigate to="/game/dinodasher" replace />} />
-          <Route
-            path="/game/manila"
-            element={
-              <LazyRoute>
-                <ManilaLobbyPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="/game/manila/preview"
-            element={
-              <LazyRoute>
-                <ManilaBoardPreviewPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="/game/manila/rules"
-            element={
-              <LazyRoute>
-                <ManilaRulesPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="/game/manila/r/:code"
-            element={
-              <LazyRoute>
-                <ManilaRoomPage />
               </LazyRoute>
             }
           />

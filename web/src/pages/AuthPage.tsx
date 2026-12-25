@@ -6,6 +6,7 @@ import { TurnstileBox, loadTurnstileConfig } from '@/components/TurnstileBox'
 
 type Props = {
   onAuthed: (user: User) => void
+  lead?: string
 }
 
 type Mode = 'login' | 'register' | 'pending' | 'forgot'
@@ -13,7 +14,7 @@ type ApiErr = Error & { code?: string; email?: string; username?: string }
 
 const RESEND_COOLDOWN_SEC = 60
 
-export function AuthPage({ onAuthed }: Props) {
+export function AuthPage({ onAuthed, lead }: Props) {
   const [mode, setMode] = useState<Mode>('login')
   const [busy, setBusy] = useState(false)
   const [login, setLogin] = useState('')
@@ -241,6 +242,7 @@ export function AuthPage({ onAuthed }: Props) {
           />
           <h1 className="im-auth__title">IHope</h1>
         </header>
+        {lead ? <p className="im-auth__lead">{lead}</p> : null}
 
         {mode === 'login' && (
           <>

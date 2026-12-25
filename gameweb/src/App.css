@@ -1,0 +1,22 @@
+@import './styles/admin-tokens.css';
+@import './styles/auth.css';
+@import './styles/admin.css';
+
+.game-boot {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+.game-slot-badge {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 9999;
+  background: rgba(18, 40, 70, 0.85);
+  color: #fff;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  pointer-events: none;
+}

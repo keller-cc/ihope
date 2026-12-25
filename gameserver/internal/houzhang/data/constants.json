@@ -1,0 +1,35 @@
+{
+  "version": "1.0",
+  "players": 4,
+  "rounds": 10,
+  "startCash": 14,
+  "startRenqing": 4,
+  "startHand": 3,
+  "handMax": 5,
+  "renqingMin": 0,
+  "renqingMax": 6,
+  "renqingScore": 2,
+  "priceStart": 5,
+  "priceMin": 1,
+  "priceMax": 12,
+  "gateCash": 4,
+  "delayCost": 2,
+  "delayRemain": 3,
+  "forceReduce": 2,
+  "helpGoodPayOwner": 2,
+  "helpBadRenqing": 1,
+  "helpBadDraw": 1,
+  "passReceiverDraw": 1,
+  "accountCap": null,
+  "hangTimer": {
+    "1-2": 3,
+    "3-4": 4,
+    "5-6": 5
+  },
+  "roundPriceDie": {
+    "1": -1,
+    "2-4": 0,
+    "5-6": 1
+  },
+  "score": "cash + shares * price + renqing * 2"
+}

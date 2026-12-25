@@ -21,6 +21,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY web/ .
 # Docker image: vite only (typecheck locally / in CI).
+ENV VITE_GAME_ORIGIN=https://game.clprince.top
 RUN --mount=type=cache,id=web-vite,target=/src/web/node_modules/.vite \
     pnpm run build:docker
 

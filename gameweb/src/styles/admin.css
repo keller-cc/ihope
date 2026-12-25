@@ -1,0 +1,305 @@
+/* Admin console */
+/* Admin — same chrome as auth / IM shell */
+.im-admin {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(18, 183, 245, 0.2), transparent 50%),
+    linear-gradient(165deg, #b8c8d8 0%, #d5dbe3 50%, #c5cfd8 100%);
+}
+
+.im-admin__frame {
+  width: min(1180px, 100%);
+  height: min(760px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  background: var(--im-color-surface);
+  border-radius: var(--im-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--im-shadow-frame);
+}
+
+.im-admin__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--im-color-line);
+  background: #fafafa;
+}
+
+.im-admin__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.im-admin__logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #e8e8e8;
+  flex-shrink: 0;
+}
+
+.im-admin__brand h1 {
+  margin: 0 0 4px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.im-admin__brand .im-muted {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.im-admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.im-admin__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 16px;
+  background: #f3f3f3;
+  border-bottom: 1px solid var(--im-color-line);
+  overflow-x: auto;
+}
+
+.im-admin__tab {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  color: #666;
+  white-space: nowrap;
+}
+
+.im-admin__tab.is-active {
+  background: #fff;
+  color: var(--im-color-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.im-admin__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px 18px;
+  background: var(--im-color-drawer-bg);
+}
+
+.im-admin__panel {
+  margin-bottom: 0;
+  padding: 12px;
+  overflow: visible;
+  min-height: 0;
+}
+
+.im-admin__panel .t-table {
+  background: transparent;
+}
+
+.im-admin__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.im-admin-table {
+  width: 100%;
+}
+
+/* 列宽可拖；表格仍铺满面板，避免无 width 列随内容伸缩导致切换 tab 时抖动 */
+.im-admin-table.t-table,
+.im-admin-table .t-table,
+.im-admin-table table {
+  width: 100% !important;
+  table-layout: fixed;
+  background: transparent;
+}
+
+.im-admin-table .t-table__th,
+.im-admin-table .t-table__td {
+  vertical-align: middle !important;
+}
+
+.im-admin-table .t-table__td {
+  white-space: nowrap;
+}
+
+.im-admin-table .t-table__td .t-select {
+  min-width: 0;
+}
+
+.im-admin-table .t-table__th {
+  position: relative;
+}
+
+/* 右侧固定操作列：实底 + 左侧阴影，滚动时不透出左列文字 */
+.im-admin-table .t-table__cell--fixed-right,
+.im-admin-table .t-table__th--fixed-right,
+.im-admin-table .t-table__td--fixed-right,
+.im-admin-table th[class*='fixed-right'],
+.im-admin-table td[class*='fixed-right'] {
+  background: #fff !important;
+  box-shadow: -6px 0 8px -4px rgba(15, 23, 42, 0.12);
+  padding-left: 12px !important;
+  padding-right: 8px !important;
+  text-align: center !important;
+  z-index: 2;
+}
+
+.im-admin-table .t-table__header .t-table__cell--fixed-right,
+.im-admin-table .t-table__header .t-table__th--fixed-right,
+.im-admin-table thead th[class*='fixed-right'] {
+  background: var(--td-bg-color-container, #fff) !important;
+  z-index: 3;
+}
+
+.im-admin-mono {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, 'SF Mono', Consolas, monospace;
+  font-size: 0.84rem;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.im-admin__ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 28px;
+}
+
+/* 用户表：五个操作按钮排成两行，避免操作列过宽 */
+.im-admin__ops--users {
+  max-width: 210px;
+  margin: 0 auto;
+  row-gap: 2px;
+}
+
+.im-admin-table .t-table__td:has(.im-admin__ops--users) {
+  white-space: normal;
+}
+
+.im-admin__ops .t-button {
+  flex-shrink: 0;
+  margin: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+/* Primary text actions stay brand-colored even when disabled styling differs */
+.im-admin__ops .t-button--variant-text.t-button--theme-primary {
+  color: var(--im-color-primary);
+}
+
+.im-admin__ops .t-button--variant-text.t-button--theme-danger {
+  color: var(--im-color-danger, #d54941);
+}
+
+.im-admin-group {
+  display: grid;
+  gap: 14px;
+}
+
+.im-admin-group__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.im-admin-group__row--switch {
+  padding: 8px 0;
+  border-top: 1px solid var(--im-color-line, #eee);
+  border-bottom: 1px solid var(--im-color-line, #eee);
+}
+
+.im-admin-group__block {
+  display: grid;
+  gap: 8px;
+}
+
+.im-admin-group__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #444;
+}
+
+.im-admin-group__join {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--im-color-line, #f0f0f0);
+}
+
+.im-admin-group__join:last-child {
+  border-bottom: 0;
+}
+
+.im-admin__hint {
+  margin: 0 0 10px;
+  font-size: 0.88rem;
+}
+
+.im-admin__empty {
+  margin: 8px 4px;
+}
+
+.im-admin__form {
+  display: grid;
+  gap: 12px;
+}
+
+.im-admin__form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: #333;
+}
+
+@media (max-width: 860px) {
+  .im-admin {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  .im-admin__frame {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .im-admin__head {
+    padding: 12px 14px;
+  }
+
+  .im-admin__brand h1 {
+    font-size: 1.05rem;
+  }
+}

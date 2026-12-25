@@ -223,20 +223,8 @@ INSERT INTO autonomous_domains (id, name)
 VALUES ('00000000-0000-4000-8000-000000000001'::uuid, '默认自治域')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO fellowships (id, code, name, domain_id)
-SELECT
-  '00000000-0000-4000-8000-000000000002'::uuid,
-  '盼望之地',
-  '默认团契',
-  '00000000-0000-4000-8000-000000000001'::uuid
-WHERE NOT EXISTS (SELECT 1 FROM fellowships WHERE code = '盼望之地')
-ON CONFLICT (id) DO NOTHING;
-
 UPDATE users
-SET fellowship_id = COALESCE(
-  (SELECT id FROM fellowships WHERE code = '盼望之地' LIMIT 1),
-  (SELECT id FROM fellowships ORDER BY created_at ASC LIMIT 1)
-)
+SET fellowship_id = (SELECT id FROM fellowships ORDER BY created_at ASC LIMIT 1)
 WHERE fellowship_id IS NULL
   AND EXISTS (SELECT 1 FROM fellowships);
 
@@ -367,56 +355,8 @@ WHERE c.type = 'group'
 INSERT INTO schema_migrations (version) VALUES ('018_group_announcements')
 ON CONFLICT DO NOTHING;
 
-CREATE TABLE IF NOT EXISTS game_scores (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  game_id TEXT NOT NULL,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  score INT NOT NULL CHECK (score >= 0),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS game_scores_game_score_idx
-  ON game_scores (game_id, score DESC, created_at ASC);
-
-CREATE INDEX IF NOT EXISTS game_scores_user_game_idx
-  ON game_scores (user_id, game_id, score DESC);
-
 INSERT INTO schema_migrations (version) VALUES ('019_game_scores')
 ON CONFLICT DO NOTHING;
-
--- Manila: light room metadata + end-of-match summaries (no step-by-step state)
-
-CREATE TABLE IF NOT EXISTS manila_rooms (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  code TEXT NOT NULL UNIQUE,
-  host_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  status TEXT NOT NULL DEFAULT 'open', -- open | playing | closed
-  max_players INT NOT NULL DEFAULT 5 CHECK (max_players BETWEEN 3 AND 5),
-  is_private BOOLEAN NOT NULL DEFAULT false,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS manila_rooms_status_idx ON manila_rooms (status, updated_at DESC);
-
-CREATE TABLE IF NOT EXISTS manila_match_results (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  room_id UUID REFERENCES manila_rooms(id) ON DELETE SET NULL,
-  room_code TEXT,
-  finished_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS manila_match_result_players (
-  match_id UUID NOT NULL REFERENCES manila_match_results(id) ON DELETE CASCADE,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  username TEXT NOT NULL,
-  rank INT NOT NULL CHECK (rank >= 1),
-  fortune INT NOT NULL,
-  PRIMARY KEY (match_id, user_id)
-);
-
-CREATE INDEX IF NOT EXISTS manila_match_results_finished_idx
-  ON manila_match_results (finished_at DESC);
 
 INSERT INTO schema_migrations (version) VALUES ('020_manila')
 ON CONFLICT DO NOTHING;
@@ -519,4 +459,31 @@ ALTER TABLE conversation_members
   ADD COLUMN IF NOT EXISTS mention_home_tip BOOLEAN NOT NULL DEFAULT FALSE;
 
 INSERT INTO schema_migrations (version) VALUES ('027_message_mentions')
+ON CONFLICT DO NOTHING;
+
+-- One-time OAuth codes for granting a public profile to the game site.
+CREATE TABLE IF NOT EXISTS game_login_tickets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  token_hash TEXT NOT NULL UNIQUE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS game_login_tickets_expires_idx
+  ON game_login_tickets (expires_at);
+
+INSERT INTO schema_migrations (version) VALUES ('028_game_login_tickets')
+ON CONFLICT DO NOTHING;
+
+DROP TABLE IF EXISTS manila_match_result_players;
+DROP TABLE IF EXISTS manila_match_results;
+DROP TABLE IF EXISTS manila_rooms;
+DROP TABLE IF EXISTS game_scores;
+DROP TABLE IF EXISTS houzhang_match_result_players;
+DROP TABLE IF EXISTS houzhang_match_results;
+DROP TABLE IF EXISTS houzhang_rooms;
+
+INSERT INTO schema_migrations (version) VALUES ('030_drop_chat_game_tables')
 ON CONFLICT DO NOTHING;

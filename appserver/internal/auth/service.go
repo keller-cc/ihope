@@ -24,16 +24,16 @@ var (
 	ErrInvalidVerifyToken    = errors.New("invalid verify token")
 	ErrInvalidResetToken     = errors.New("invalid reset token")
 	ErrInvalidFellowshipCode = errors.New("invalid fellowship code")
-	ErrInvalidHopeID = errors.New("invalid hope id")
-	ErrHopeIDTaken   = errors.New("hope id taken")
+	ErrInvalidHopeID         = errors.New("invalid hope id")
+	ErrHopeIDTaken           = errors.New("hope id taken")
 )
 
 type User struct {
-	ID            string  `json:"id"`
-	Email         string  `json:"email"`
-	Username      string  `json:"username"`
-	EmailVerified bool    `json:"emailVerified"`
-	HopeID        *string `json:"hopeId,omitempty"`
+	ID            string     `json:"id"`
+	Email         string     `json:"email"`
+	Username      string     `json:"username"`
+	EmailVerified bool       `json:"emailVerified"`
+	HopeID        *string    `json:"hopeId,omitempty"`
 	AvatarURL     *string    `json:"avatarUrl,omitempty"`
 	ChatTheme     *ChatTheme `json:"chatTheme,omitempty"`
 	// ChatBg is derived from ChatTheme.Background for older clients.
@@ -55,7 +55,7 @@ type Options struct {
 	UnverifiedUserTTL time.Duration
 	MailDriver        string
 	Mailer            *mail.Sender
-	FellowshipCode    string
+	FellowshipCodes   []string
 }
 
 type Service struct {

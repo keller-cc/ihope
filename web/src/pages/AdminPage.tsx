@@ -17,12 +17,9 @@ import {
   getAdminToken,
   setAdminToken,
   type AdminConversation,
-  type AdminDinoScore,
   type AdminDomain,
   type AdminFellowship,
   type AdminGroupDetail,
-  type AdminManilaResult,
-  type AdminManilaRoom,
   type AdminQQBinding,
   type AdminUpdateNotice,
   type AdminUser
@@ -30,7 +27,7 @@ import {
 import { TurnstileBox, loadTurnstileConfig } from '@/components/TurnstileBox'
 import { JOIN_MODE_OPTIONS } from '@/lib/joinMode'
 
-type AdminTab = 'users' | 'domains' | 'fellowships' | 'qq' | 'conversations' | 'games' | 'notices'
+type AdminTab = 'users' | 'domains' | 'fellowships' | 'qq' | 'conversations' | 'notices'
 
 const TAB_ITEMS: { id: AdminTab; label: (n: number) => string }[] = [
   { id: 'users', label: (n) => `用户 (${n})` },
@@ -38,7 +35,6 @@ const TAB_ITEMS: { id: AdminTab; label: (n: number) => string }[] = [
   { id: 'fellowships', label: (n) => `团契 (${n})` },
   { id: 'qq', label: (n) => `QQ 绑定 (${n})` },
   { id: 'conversations', label: (n) => `会话 (${n})` },
-  { id: 'games', label: (n) => `游戏 (${n})` },
   { id: 'notices', label: (n) => `更新公告 (${n})` },
 ]
 
@@ -78,15 +74,6 @@ export function AdminPage() {
     username: string
     password: string
   } | null>(null)
-  const [manilaRooms, setManilaRooms] = useState<AdminManilaRoom[]>([])
-  const [manilaResults, setManilaResults] = useState<AdminManilaResult[]>([])
-  const [manilaMaxAge, setManilaMaxAge] = useState('1h0m0s')
-  const [dinoScores, setDinoScores] = useState<AdminDinoScore[]>([])
-  const [dinoScoreEdit, setDinoScoreEdit] = useState<{
-    userId: string
-    username: string
-    score: string
-  } | null>(null)
   const [updateNotices, setUpdateNotices] = useState<AdminUpdateNotice[]>([])
   const [noticeEdit, setNoticeEdit] = useState<{
     id?: string
@@ -109,22 +96,18 @@ export function AdminPage() {
     fellowships: fellowships.length,
     qq: qqBindings.length,
     conversations: conversations.length,
-    games: manilaRooms.length + dinoScores.length,
     notices: updateNotices.length,
   }
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [u, c, qq, d, f, manilaLive, manilaHist, dinoBoard, notices] = await Promise.all([
+      const [u, c, qq, d, f, notices] = await Promise.all([
         adminApi.listUsers(),
         adminApi.listConversations(),
         adminApi.listQQBindings(),
         adminApi.listDomains(),
         adminApi.listFellowships(),
-        adminApi.listManilaRooms(),
-        adminApi.listManilaResults(50),
-        adminApi.listDinoLeaderboard(200),
         adminApi.listUpdateNotices(),
       ])
       setUsers(u.users)
@@ -134,10 +117,6 @@ export function AdminPage() {
       setQqHint(qq.botAddHint || '')
       setDomains(d.domains || [])
       setFellowships(f.fellowships || [])
-      setManilaRooms(manilaLive.rooms || [])
-      setManilaMaxAge(manilaLive.maxAge || '1h0m0s')
-      setManilaResults(manilaHist.results || [])
-      setDinoScores(dinoBoard.scores || [])
       setUpdateNotices(notices.notices || [])
       setFellowshipDraft((prev) => ({
         ...prev,
@@ -275,27 +254,6 @@ export function AdminPage() {
       setPasswordDialog(null)
     } catch (e) {
       toastApiError(e, '设置密码失败')
-    }
-  }
-
-  const submitDinoScoreEdit = async () => {
-    if (!dinoScoreEdit) return
-    const score = Number(dinoScoreEdit.score)
-    if (!Number.isFinite(score) || score < 0 || !Number.isInteger(score)) {
-      MessagePlugin.warning('请输入非负整数分数')
-      return
-    }
-    if (score > 1_000_000) {
-      MessagePlugin.warning('分数过高')
-      return
-    }
-    try {
-      await adminApi.setDinoScore(dinoScoreEdit.userId, score)
-      MessagePlugin.success('成绩已更新')
-      setDinoScoreEdit(null)
-      await load()
-    } catch (e) {
-      toastApiError(e, '改分失败')
     }
   }
 
@@ -993,256 +951,6 @@ export function AdminPage() {
         />
       </>
     )
-  } else if (tab === 'games') {
-    panel = (
-      <>
-        <div className="im-admin__toolbar">
-          <p className="im-muted im-admin__hint" style={{ margin: 0 }}>
-            马尼拉 · 房间创建后超过 {manilaMaxAge} 会自动结束并释放内存。可强制结束异常对局；玩家可在大厅查看自己的历史战绩。
-          </p>
-        </div>
-        <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>马尼拉 · 进行中房间</h3>
-        <Table
-          rowKey="id"
-          className="im-admin-table"
-          data={manilaRooms}
-          loading={loading}
-          empty="暂无内存中的马尼拉房间"
-          maxHeight={320}
-          resizable
-          tableLayout="fixed"
-          columns={[
-            {
-              colKey: 'code',
-              title: '房间码',
-              width: 88,
-              cell: ({ row }) => <span className="im-admin-mono">{row.code}</span>,
-            },
-            {
-              colKey: 'status',
-              title: '状态',
-              width: 88,
-              cell: ({ row }) =>
-                row.status === 'playing'
-                  ? '游戏中'
-                  : row.status === 'open'
-                    ? '等待中'
-                    : row.status === 'closed'
-                      ? '已结束'
-                      : row.status,
-            },
-            {
-              colKey: 'hostUsername',
-              title: '房主',
-              width: 100,
-              ellipsis: true,
-            },
-            {
-              colKey: 'members',
-              title: '玩家',
-              width: 260,
-              ellipsis: true,
-              cell: ({ row }) =>
-                `${row.memberCount}/${row.maxPlayers} · ${(row.members || []).join('、') || '—'}`,
-            },
-            {
-              colKey: 'phase',
-              title: '阶段',
-              width: 120,
-              cell: ({ row }) =>
-                row.status === 'playing'
-                  ? `${row.phase || '—'}${row.voyage ? ` · 第${row.voyage}航` : ''}`
-                  : '—',
-            },
-            {
-              colKey: 'isPrivate',
-              title: '私密',
-              width: 64,
-              align: 'center',
-              cell: ({ row }) => (row.isPrivate ? '是' : '否'),
-            },
-            {
-              colKey: 'ageSeconds',
-              title: '存活',
-              width: 88,
-              cell: ({ row }) => formatDuration(row.ageSeconds),
-            },
-            {
-              colKey: 'createdAt',
-              title: '创建',
-              width: 148,
-              cell: ({ row }) => (
-                <span className="im-admin-mono">{formatTime(row.createdAt)}</span>
-              ),
-            },
-            {
-              colKey: 'op',
-              title: '操作',
-              align: 'center',
-              fixed: 'right',
-              width: 100,
-              cell: ({ row }) => (
-                <div className="im-admin__ops">
-                  <Button
-                    size="small"
-                    theme="danger"
-                    variant="text"
-                    onClick={() =>
-                      confirmAction({
-                        header: '强制结束',
-                        body: `确定强制结束房间「${row.code}」并从内存移除？玩家将无法继续本局。`,
-                        confirm: '结束',
-                        danger: true,
-                        success: '已结束',
-                        onOk: async () => {
-                          await adminApi.endManilaRoom(row.id)
-                        },
-                      })
-                    }
-                  >
-                    结束
-                  </Button>
-                </div>
-              ),
-            },
-          ]}
-        />
-        <h3 style={{ margin: '20px 0 8px', fontSize: 15 }}>马尼拉 · 最近战绩</h3>
-        <Table
-          rowKey="id"
-          className="im-admin-table"
-          data={manilaResults}
-          loading={loading}
-          empty="暂无已落库战绩"
-          maxHeight={320}
-          resizable
-          tableLayout="fixed"
-          columns={[
-            {
-              colKey: 'roomCode',
-              title: '房间码',
-              width: 88,
-              cell: ({ row }) => (
-                <span className="im-admin-mono">{row.roomCode || '—'}</span>
-              ),
-            },
-            {
-              colKey: 'finishedAt',
-              title: '结束时间',
-              width: 148,
-              cell: ({ row }) => (
-                <span className="im-admin-mono">{formatTime(row.finishedAt)}</span>
-              ),
-            },
-            {
-              colKey: 'players',
-              title: '排名 / 财富',
-              width: 480,
-              ellipsis: true,
-              cell: ({ row }) =>
-                (row.players || [])
-                  .map((p) => `#${p.rank} ${p.username}(${p.fortune})`)
-                  .join(' · ') || '—',
-            },
-          ]}
-        />
-
-        <h3 style={{ margin: '28px 0 8px', fontSize: 15 }}>Dino Dasher · 排行榜</h3>
-        <p className="im-muted im-admin__hint" style={{ margin: '0 0 8px' }}>
-          每位用户只保留最高分。可改分或清除成绩（从公开榜移除）。
-        </p>
-        <Table
-          rowKey="userId"
-          className="im-admin-table"
-          data={dinoScores}
-          loading={loading}
-          empty="暂无 Dino 成绩"
-          maxHeight={420}
-          resizable
-          tableLayout="fixed"
-          columns={[
-            {
-              colKey: 'rank',
-              title: '名次',
-              width: 64,
-              align: 'center',
-              cell: ({ row }) => <span className="im-admin-mono">#{row.rank}</span>,
-            },
-            {
-              colKey: 'username',
-              title: '用户',
-              width: 140,
-              ellipsis: true,
-            },
-            {
-              colKey: 'score',
-              title: '最高分',
-              width: 100,
-              cell: ({ row }) => <span className="im-admin-mono">{row.score}</span>,
-            },
-            {
-              colKey: 'createdAt',
-              title: '达成时间',
-              width: 160,
-              cell: ({ row }) => (
-                <span className="im-admin-mono">{formatTime(row.createdAt)}</span>
-              ),
-            },
-            {
-              colKey: 'userId',
-              title: '用户 ID',
-              width: 280,
-              ellipsis: true,
-              cell: ({ row }) => <span className="im-admin-mono">{row.userId}</span>,
-            },
-            {
-              colKey: 'op',
-              title: '操作',
-              align: 'center',
-              fixed: 'right',
-              width: 140,
-              cell: ({ row }) => (
-                <div className="im-admin__ops">
-                  <Button
-                    size="small"
-                    variant="text"
-                    theme="primary"
-                    onClick={() =>
-                      setDinoScoreEdit({
-                        userId: row.userId,
-                        username: row.username,
-                        score: String(row.score),
-                      })
-                    }
-                  >
-                    改分
-                  </Button>
-                  <Button
-                    size="small"
-                    theme="danger"
-                    variant="text"
-                    onClick={() =>
-                      confirmAction({
-                        header: '清除成绩',
-                        body: `确定清除「${row.username}」的全部 Dino 成绩？公开排行榜将不再显示该用户。`,
-                        confirm: '清除',
-                        danger: true,
-                        success: '已清除',
-                        onOk: async () => {
-                          await adminApi.deleteDinoScores(row.userId)
-                        },
-                      })
-                    }
-                  >
-                    清除
-                  </Button>
-                </div>
-              ),
-            },
-          ]}
-        />
-      </>
-    )
   } else if (tab === 'notices') {
     panel = (
       <>
@@ -1406,8 +1114,6 @@ export function AdminPage() {
                 setQqBindings([])
                 setDomains([])
                 setFellowships([])
-                setManilaRooms([])
-                setManilaResults([])
               }}
             >
               退出管理
@@ -1721,32 +1427,6 @@ export function AdminPage() {
       </Dialog>
 
       <Dialog
-        visible={!!dinoScoreEdit}
-        header={dinoScoreEdit ? `修改「${dinoScoreEdit.username}」的 Dino 成绩` : '修改成绩'}
-        onClose={() => setDinoScoreEdit(null)}
-        confirmBtn="保存"
-        cancelBtn="取消"
-        onConfirm={() => void submitDinoScoreEdit()}
-      >
-        {dinoScoreEdit && (
-          <div className="im-admin__form">
-            <label>
-              最高分（将覆盖该用户全部历史成绩）
-              <Input
-                type="number"
-                clearable
-                value={dinoScoreEdit.score}
-                onChange={(v) =>
-                  setDinoScoreEdit((p) => (p ? { ...p, score: String(v) } : p))
-                }
-                onEnter={() => void submitDinoScoreEdit()}
-              />
-            </label>
-          </div>
-        )}
-      </Dialog>
-
-      <Dialog
         visible={!!editFellowship}
         header="编辑团契"
         onClose={() => setEditFellowship(null)}
@@ -1894,11 +1574,3 @@ function formatLastSeen(iso?: string | null): string {
   return formatTime(iso)
 }
 
-function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '—'
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  if (h > 0) return `${h}h${m}m`
-  if (m > 0) return `${m}m`
-  return `${seconds}s`
-}

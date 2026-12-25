@@ -82,7 +82,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/ws/, /^\/uploads/],
-        // App shell only — do not precache lazy game/admin route chunks.
+        // App shell only — do not precache lazy admin route chunks.
         globPatterns: [
           'index.html',
           'assets/index-*.{js,css}',
@@ -91,7 +91,7 @@ export default defineConfig({
           'assets/rolldown-runtime-*.js',
           '**/*.{ico,png,woff2,webmanifest}',
         ],
-        globIgnores: ['**/games/**'],
+        globIgnores: [],
       },
     }),
   ],

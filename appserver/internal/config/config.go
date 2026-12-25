@@ -46,18 +46,19 @@ type Config struct {
 	FellowshipCode        string
 	AdminToken            string
 	// AuthRateLimit / AuthRateWindow: login, register, forgot/reset, resend, verify.
-	AuthRateLimit         int
-	AuthRateWindow        time.Duration
+	AuthRateLimit  int
+	AuthRateWindow time.Duration
 	// AdminRateLimit / AdminRateWindow: failed admin token attempts per IP.
-	AdminRateLimit        int
-	AdminRateWindow       time.Duration
+	AdminRateLimit  int
+	AdminRateWindow time.Duration
 	// Turnstile: empty secret disables checks (local/dev). Site key is public.
-	TurnstileSiteKey      string
-	TurnstileSecretKey    string
-	CallTurnURLs          string
-	CallTurnUsername      string
-	CallTurnCredential    string
-	WebDist               string
+	TurnstileSiteKey   string
+	TurnstileSecretKey string
+	CallTurnURLs       string
+	CallTurnUsername   string
+	CallTurnCredential string
+	WebDist            string
+	IHopeSSOSecret     string
 }
 
 func Load() Config {
@@ -82,10 +83,10 @@ func Load() Config {
 		DatabaseURL:           env("DATABASE_URL", "postgres://ihope_web:webdevpassword@127.0.0.1:5434/ihope_web?sslmode=disable"),
 		JWTSecret:             env("JWT_SECRET", "dev-change-me-jwt-secret-min-32-chars!!"),
 		JWTAccessTTL:          time.Duration(envInt("JWT_ACCESS_TTL_MIN", 60)) * time.Minute,
-		CORSOrigin:            env("CORS_ORIGIN", "http://localhost:5173"),
+		CORSOrigin:            env("CORS_ORIGIN", "http://localhost:5174"),
 		MessageEncryptionKey:  key,
 		UploadDir:             env("UPLOAD_DIR", "data/uploads"),
-		AppPublicURL:          env("APP_PUBLIC_URL", "http://localhost:5173"),
+		AppPublicURL:          env("APP_PUBLIC_URL", "http://localhost:5174"),
 		MailDriver:            env("MAIL_DRIVER", "log"),
 		MailFrom:              env("MAIL_FROM", "noreply@localhost"),
 		SMTPHost:              env("SMTP_HOST", ""),
@@ -109,7 +110,7 @@ func Load() Config {
 		QQDailyPoetryHHMM:     env("QQ_DAILY_POETRY_HHMM", "08:00"),
 		QQDailyQuotesHHMM:     env("QQ_DAILY_QUOTES_HHMM", "08:02"),
 		QQDailyNewsHHMM:       env("QQ_DAILY_NEWS_HHMM", "08:05"),
-		FellowshipCode:        env("FELLOWSHIP_CODE", "盼望之地"),
+		FellowshipCode:        env("FELLOWSHIP_CODE", ""),
 		AdminToken:            env("ADMIN_TOKEN", "dev-admin-token-change-me"),
 		AuthRateLimit:         envInt("AUTH_RATE_LIMIT", 5),
 		AuthRateWindow:        time.Duration(envInt("AUTH_RATE_WINDOW_SEC", 60)) * time.Second,
@@ -121,6 +122,7 @@ func Load() Config {
 		CallTurnUsername:      env("CALL_TURN_USERNAME", ""),
 		CallTurnCredential:    env("CALL_TURN_CREDENTIAL", ""),
 		WebDist:               strings.TrimSpace(env("WEB_DIST", "")),
+		IHopeSSOSecret:        strings.TrimSpace(env("IHOPE_SSO_SECRET", "dev-ihope-sso-secret-change-me")),
 	}
 }
 

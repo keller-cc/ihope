@@ -13,6 +13,7 @@ services:
       POSTGRES_DB: ${WEB_DB_NAME:-ihope_web}
     volumes:
       - web_postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-games-db.sql:/docker-entrypoint-initdb.d/20-init-games-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -34,6 +35,8 @@ services:
       HTTP_ADDR: ":8090"
       WEB_DIST: /app/web
       UPLOAD_DIR: /data/uploads
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://im.clprince.top}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://im.clprince.top}
     volumes:
       - web_uploads_data:/data/uploads
       - ${QQ_QUOTES_HOST_DIR:-../deploy/quotes}:/opt/ihope/quotes:ro
@@ -41,6 +44,31 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+    networks: [ihope_web_net]
+
+  gameserver:
+    build:
+      context: ..
+      dockerfile: gameserver/Dockerfile
+    container_name: ihope-web-gameserver
+    env_file:
+      - .env
+    environment:
+      GAME_DATABASE_URL: postgres://${WEB_DB_USER:-ihope_web}:${WEB_DB_PASSWORD}@postgres:5432/ihope_games?sslmode=disable
+      GAME_HTTP_ADDR: ":8091"
+      GAME_WEB_DIST: /app/gameweb
+      USER_SERVICE_URL: http://appserver:8090
+      GAME_JWT_SECRET: ${GAME_JWT_SECRET}
+      GAME_CORS_ORIGIN: ${GAME_CORS_ORIGIN:-https://game.clprince.top}
+      GAME_UPLOAD_DIR: /data/game-uploads
+    volumes:
+      - game_uploads_data:/data/game-uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      appserver:
+        condition: service_started
     restart: unless-stopped
     networks: [ihope_web_net]
 
@@ -55,12 +83,14 @@ services:
       - /etc/ssl/cloudflare:/etc/ssl/cloudflare:ro
     depends_on:
       - appserver
+      - gameserver
     restart: unless-stopped
     networks: [ihope_web_net]
 
 volumes:
   web_postgres_data:
   web_uploads_data:
+  game_uploads_data:
 
 networks:
   ihope_web_net:

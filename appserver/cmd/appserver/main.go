@@ -18,11 +18,9 @@ import (
 	"github.com/keller-cc/ihope/appserver/internal/config"
 	"github.com/keller-cc/ihope/appserver/internal/db"
 	"github.com/keller-cc/ihope/appserver/internal/emailnotify"
-	"github.com/keller-cc/ihope/appserver/internal/games"
-	"github.com/keller-cc/ihope/appserver/internal/hub"
 	"github.com/keller-cc/ihope/appserver/internal/httpserver"
+	"github.com/keller-cc/ihope/appserver/internal/hub"
 	"github.com/keller-cc/ihope/appserver/internal/mail"
-	"github.com/keller-cc/ihope/appserver/internal/manila"
 	"github.com/keller-cc/ihope/appserver/internal/qqbot"
 	"github.com/keller-cc/ihope/appserver/internal/updatenotice"
 )
@@ -61,7 +59,7 @@ func main() {
 		UnverifiedUserTTL: cfg.UnverifiedUserTTL,
 		MailDriver:        cfg.MailDriver,
 		Mailer:            mailer,
-		FellowshipCode:    cfg.FellowshipCode,
+		FellowshipCodes:   auth.ParseFellowshipCodes(cfg.FellowshipCode),
 	})
 	if err := authSvc.EnsureFellowshipsBootstrapped(ctx); err != nil {
 		log.Fatalf("fellowship bootstrap: %v", err)
@@ -72,9 +70,6 @@ func main() {
 		log.Printf("backfill group nos: %v", err)
 	}
 	adminSvc := admin.NewService(pool)
-	gameSvc := games.NewService(pool)
-	manilaStore := manila.NewStore(pool)
-	manilaMgr := manila.NewManager(manilaStore)
 	h := hub.New()
 
 	var ice []call.ICEServer
@@ -128,12 +123,13 @@ func main() {
 	emailNotify := emailnotify.New(mailer, emailnotify.NewStore(pool), h, qqSuppress, chatSvc, cfg.AppPublicURL)
 	noticeStore := updatenotice.NewStore(pool)
 
-	srv := httpserver.New(authSvc, chatSvc, adminSvc, gameSvc, manilaStore, manilaMgr, h, callSvc, qqSvc, emailNotify, noticeStore, cfg.CORSOrigin, cfg.QQWebhookPath, cfg.AdminToken, uploadDir, cfg.QQQuotesFilePath, cfg.WebDist, httpserver.RateLimits{
+	srv := httpserver.New(authSvc, chatSvc, adminSvc, h, callSvc, qqSvc, emailNotify, noticeStore, cfg.CORSOrigin, cfg.QQWebhookPath, cfg.AdminToken, uploadDir, cfg.QQQuotesFilePath, cfg.WebDist, httpserver.RateLimits{
 		AuthLimit:   cfg.AuthRateLimit,
 		AuthWindow:  cfg.AuthRateWindow,
 		AdminLimit:  cfg.AdminRateLimit,
 		AdminWindow: cfg.AdminRateWindow,
 	}, cfg.TurnstileSiteKey, cfg.TurnstileSecretKey)
+	srv.ConfigureIdentity(cfg.IHopeSSOSecret)
 	_ = os.MkdirAll(filepath.Join(uploadDir, "avatars"), 0o755)
 	_ = os.MkdirAll(filepath.Join(uploadDir, "groups"), 0o755)
 	_ = os.MkdirAll(filepath.Join(uploadDir, "chat"), 0o755)

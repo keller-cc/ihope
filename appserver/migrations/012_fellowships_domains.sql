@@ -22,24 +22,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS fellowships_code_uidx ON fellowships (code);
 ALTER TABLE users
   ADD COLUMN IF NOT EXISTS fellowship_id UUID REFERENCES fellowships(id);
 
--- 种子：默认自治域 + 默认团契（与 FELLOWSHIP_CODE 默认值一致）
+-- 种子：默认自治域
 INSERT INTO autonomous_domains (id, name)
 VALUES ('00000000-0000-4000-8000-000000000001'::uuid, '默认自治域')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO fellowships (id, code, name, domain_id)
-SELECT
-  '00000000-0000-4000-8000-000000000002'::uuid,
-  '盼望之地',
-  '默认团契',
-  '00000000-0000-4000-8000-000000000001'::uuid
-WHERE NOT EXISTS (SELECT 1 FROM fellowships WHERE code = '盼望之地')
-ON CONFLICT (id) DO NOTHING;
-
 UPDATE users
-SET fellowship_id = COALESCE(
-  (SELECT id FROM fellowships WHERE code = '盼望之地' LIMIT 1),
-  (SELECT id FROM fellowships ORDER BY created_at ASC LIMIT 1)
-)
+SET fellowship_id = (SELECT id FROM fellowships ORDER BY created_at ASC LIMIT 1)
 WHERE fellowship_id IS NULL
   AND EXISTS (SELECT 1 FROM fellowships);

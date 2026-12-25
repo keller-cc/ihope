@@ -1,0 +1,22 @@
+[
+  {"id": 0, "name": "地铁口", "type": "gate", "effect": "经过或停留拿 4 现金"},
+  {"id": 1, "name": "深夜食堂", "type": "event", "street": "food"},
+  {"id": 2, "name": "中央厨房", "type": "buy", "industry": "food"},
+  {"id": 3, "name": "奶茶店", "type": "renqing", "renqing": 1},
+  {"id": 4, "name": "交换站", "type": "swap", "discard": 1, "draw": 2},
+  {"id": 5, "name": "银行", "type": "bank"},
+  {"id": 6, "name": "看房团", "type": "event", "street": "house"},
+  {"id": 7, "name": "样板间", "type": "buy", "industry": "house"},
+  {"id": 8, "name": "口袋公园", "type": "cash", "cash": 2},
+  {"id": 9, "name": "天桥", "type": "risk"},
+  {"id": 10, "name": "码头", "type": "cash", "cash": 2},
+  {"id": 11, "name": "联合办公", "type": "event", "street": "tech"},
+  {"id": 12, "name": "机房", "type": "buy", "industry": "tech"},
+  {"id": 13, "name": "卡牌店", "type": "draw", "draw": 1},
+  {"id": 14, "name": "高架", "type": "risk"},
+  {"id": 15, "name": "天台", "type": "renqing", "renqing": 1},
+  {"id": 16, "name": "小剧场", "type": "event", "street": "show"},
+  {"id": 17, "name": "后台", "type": "buy", "industry": "show"},
+  {"id": 18, "name": "散场口", "type": "renqing_draw", "renqing": 1, "draw": 1},
+  {"id": 19, "name": "风口", "type": "risk"}
+]

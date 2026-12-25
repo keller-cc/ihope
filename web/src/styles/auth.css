@@ -112,6 +112,50 @@
   width: 100%;
 }
 
+.im-oauth {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.im-oauth__account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #f6f7f9;
+  border-radius: 10px;
+}
+
+.im-oauth__account strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.im-oauth__account p {
+  margin: 2px 0 0;
+  color: var(--im-color-muted);
+  font-size: 0.85rem;
+}
+
+.im-oauth__scope-title {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: #333;
+}
+
+.im-oauth__scopes {
+  margin: 0 0 4px;
+  padding-left: 1.2em;
+  color: #444;
+  line-height: 1.7;
+}
+
+.im-oauth__switch {
+  align-self: center;
+  margin-top: 4px;
+}
+
 .im-auth__tabs {
   display: flex;
   gap: 4px;

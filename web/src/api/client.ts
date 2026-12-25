@@ -276,6 +276,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ login, password }),
     }),
+  issueGameTicket: () =>
+    request<{ ticket: string }>('/api/auth/game-ticket', {
+      method: 'POST',
+      body: '{}',
+    }),
   resendVerification: (email: string) => {
     const ctrl = new AbortController()
     const timer = window.setTimeout(() => ctrl.abort(), 20_000)
@@ -750,138 +755,4 @@ export const api = {
     request<UpdateNotice>(`/api/me/update-notices/${id}`),
   ackUpdateNotice: (id: string) =>
     request<{ ok: boolean }>(`/api/me/update-notices/${id}/ack`, { method: 'POST' }),
-  dinoLeaderboard: () =>
-    request<{ scores: DinoScoreRow[] }>('/api/games/dino/leaderboard'),
-  dinoSubmitScore: (score: number) =>
-    request<{ best: number; improved: boolean; score: number }>(
-      '/api/games/dino/score',
-      { method: 'POST', body: JSON.stringify({ score }) },
-    ),
-  dinoMyBest: () => request<{ best: number }>('/api/games/dino/me'),
-  manilaCreateRoom: (body?: { maxPlayers?: number; private?: boolean }) =>
-    request<ManilaRoom>('/api/manila/rooms', {
-      method: 'POST',
-      body: JSON.stringify(body || {}),
-    }),
-  manilaListRooms: () => request<{ rooms: ManilaRoom[] }>('/api/manila/rooms'),
-  manilaJoinRoom: (code: string) =>
-    request<ManilaRoom>(`/api/manila/rooms/${encodeURIComponent(code)}/join`, {
-      method: 'POST',
-      body: '{}',
-    }),
-  manilaGetRoom: (code: string) =>
-    request<ManilaRoom>(`/api/manila/rooms/${encodeURIComponent(code)}`),
-  manilaMyHistory: (limit = 30) =>
-    request<{ results: ManilaMatchResult[] }>(
-      `/api/manila/history?limit=${limit}`,
-    ),
-}
-
-export type ManilaMatchResult = {
-  id: string
-  roomId?: string
-  roomCode: string
-  finishedAt: string
-  myRank?: number
-  myFortune?: number
-  players: { userId: string; username: string; rank: number; fortune: number }[]
-}
-
-export type DinoScoreRow = {
-  rank: number
-  userId: string
-  username: string
-  score: number
-  createdAt: string
-}
-
-export type ManilaWare = 'nutmeg' | 'silk' | 'ginseng' | 'jade'
-
-export type ManilaPlayer = {
-  userId: string
-  username: string
-  seat: number
-  cash: number
-  /** @deprecated prefer publicShares / secretShares */
-  shares?: Partial<Record<ManilaWare, number>>
-  publicShares?: Partial<Record<ManilaWare, number>>
-  secretShares?: Partial<Record<ManilaWare, number>>
-  secretCount?: number
-  encumbered: Partial<Record<ManilaWare, number>>
-  accomplicesLeft: number
-  passedPlacement: boolean
-  ready: boolean
-  isHost: boolean
-  connected: boolean
-  fortune?: number
-  rank?: number
-}
-
-export type ManilaRoom = {
-  id: string
-  code: string
-  hostUserId: string
-  status: string
-  maxPlayers: number
-  isPrivate: boolean
-  members: ManilaPlayer[]
-  /** Seat index that opens the first auction (lobby setting). */
-  firstSeat?: number
-  match?: ManilaMatch | null
-  /** Viewer is already a member (lobby / re-enter). */
-  joined?: boolean
-}
-
-export type ManilaMatch = {
-  phase: string
-  voyage: number
-  players: ManilaPlayer[]
-  harborMasterId?: string
-  auctionHighBid: number
-  auctionHighBidder?: string
-  auctionPassed: string[]
-  auctionTurnUserId?: string
-  turnUserId?: string
-  market: Partial<Record<ManilaWare, number>>
-  shareSupply: Partial<Record<ManilaWare, number>>
-  punts: {
-    index: number
-    ware: ManilaWare
-    position: number
-    arrived: boolean
-    berth?: string
-    plundered?: boolean
-    die?: number
-  }[]
-  occupied: { slotId: string; userId: string; cost: number }[]
-  placeRound: number
-  moveRound: number
-  maxPlaceRounds: number
-  events: string[]
-  pirateBoardQueue?: string[]
-  pirateBoardPunts?: number[]
-  pilotTurn?: string
-  plunderPunts?: number[]
-  settlement?: {
-    userId: string
-    amount: number
-    kind: string
-    slotId?: string
-    label?: string
-  }[]
-  winnerUserId?: string
-  version: number
-  slots?: {
-    id: string
-    kind: string
-    cost: number
-    payout: number
-    label: string
-    puntIndex?: number
-    seatIndex?: number
-    ware?: ManilaWare
-    pilotSize?: string
-    berth?: string
-    pirateRank?: number
-  }[]
 }
